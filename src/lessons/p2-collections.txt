@@ -1,0 +1,759 @@
+=== functions
+title: Functions & the Solution class
+part: 2
+--- theory
+Every answer you submit on LeetCode is a **function**: it takes inputs and `return`s an output. You define one with `def`. The function stops as soon as it hits a `return`, and that "early return" is something you'll use constantly.
+
+```
+⟦def⟧ min_max(nums):
+    if not nums:
+        ⟦return⟧ None          # early exit
+    return min(nums), max(nums)   # returns a tuple
+
+lo, hi = min_max([3, 8, 1])   # unpack the tuple: lo=1, hi=8
+
+def count(nums, target⟦=0⟧):    # default parameter value
+    ...
+```
+
+LeetCode wraps your function in a class called `Solution`. Each method takes `self` as its first parameter, which you can ignore for now (the Classes lesson explains it). The `: List[int]` and `-> int` parts are **type hints**. They're only documentation, and Python never enforces them.
+
+```
+class Solution:
+    def plusOne(⟦self⟧, digits: List[int]) -> List[int]:
+        ...
+
+Solution().plusOne([1, 2, 9])   # how LeetCode calls it
+```
+
+| Piece | What it does |
+| `def name(a, b):` | defines a function with two parameters |
+| `return x` | hands `x` back to the caller and exits immediately |
+| `return a, b` | returns a tuple, which you unpack with `x, y = f()` |
+| `def f(x, k=1):` | `k` is optional and defaults to `1` |
+| `Solution().method(...)` | creates the object, then calls the method |
+--- tip
+A function with no `return` statement returns `None`. If LeetCode says your output was `null`, you probably forgot to `return`.
+--- exercise
+Each task asks for a function. PythonBOLT calls it with several hidden inputs, so make sure it works in general, not just for one example.
+--- setup
+from typing import List
+--- starter
+def double(x):
+    return x * 2
+
+print(double(21))
+--- task
+Write `is_even(n)` that returns `True` if `n` is even, otherwise `False`
+--- check
+cases("is_even", [(4, True), (7, False), (0, True), (-3, False)])
+--- solution
+def is_even(n):
+    return n % 2 == 0
+--- task
+Write `min_max(nums)` that returns the smallest and largest values as a tuple `(lo, hi)`
+--- check
+cases("min_max", [([3, 8, 1], (1, 8)), ([5], (5, 5)), ([-2, 7, 0], (-2, 7))])
+--- solution
+def min_max(nums):
+    return min(nums), max(nums)
+--- task
+Write `count_target(nums, target=0)` that returns how many times `target` appears in `nums`, with `target` defaulting to `0`
+--- check
+cases("count_target", [(([0, 1, 0],), 2), (([1, 2, 1], 1), 2), (([], 5), 0)])
+--- solution
+def count_target(nums, target=0):
+    c = 0
+    for x in nums:
+        if x == target:
+            c += 1
+    return c
+--- task
+Write a `class Solution` with a method `plusOne(self, digits)` that adds one to the number the digits represent, e.g. `[1, 2, 9]` becomes `[1, 3, 0]`
+--- check
+need("Solution")
+cases(Solution().plusOne, [([1, 2, 3], [1, 2, 4]), ([1, 2, 9], [1, 3, 0]), ([9, 9], [1, 0, 0]), ([0], [1])])
+--- solution
+class Solution:
+    def plusOne(self, digits):
+        for i in range(len(digits) - 1, -1, -1):
+            if digits[i] < 9:
+                digits[i] += 1
+                return digits
+            digits[i] = 0
+        return [1] + digits
+
+=== sets
+title: Sets: instant membership
+part: 2
+--- theory
+In the Lists lesson you learned that `x in nums` scans the whole list, which is O(n). Put that inside a loop and you get O(n²), the most common reason a correct solution gets "Time Limit Exceeded". A **set** fixes this. It stores unique items in a hash table, so checking membership takes O(1) on average.
+
+```
+seen = ⟦set()⟧              # empty set (NOT {}, which is an empty dict)
+seen.⟦add⟧(4)
+4 ⟦in⟧ seen                 # True, instantly
+unique = set(nums)         # removes duplicates
+seen.remove(4)             # KeyError if missing; .discard(4) doesn't complain
+```
+
+| Operation | Example | Cost |
+| add / remove | `s.add(x)`, `s.discard(x)` | O(1) |
+| membership | `x in s` | O(1) |
+| intersection | `a & b` | items in both |
+| union | `a | b` | items in either |
+| difference | `a - b` | in `a` but not `b` |
+
+Sets have no order and no indexes. Items must be **hashable**: numbers, strings and tuples are fine, but lists are not. That's why grid problems store positions as tuples, like `visited.add((r, c))`.
+--- tip
+`len(set(nums)) != len(nums)` detects duplicates in one line. But the loop-with-early-return version is better in interviews, because it stops the moment it sees a repeat.
+--- exercise
+Back to our `nums` list, which now contains a duplicate.
+--- setup
+nums = [3, 8, 1, 9, 4, 8, 2]
+--- starter
+print(nums)
+--- task
+Store the distinct values of `nums` in a set called `unique`
+--- check
+need("unique")
+assert isinstance(unique, set), "`unique` should be a set."
+expect(unique, {1, 2, 3, 4, 8, 9}, "`unique`")
+--- solution
+unique = set(nums)
+--- task
+Write `has_duplicate(nums)` that returns `True` as soon as it sees a value twice, using a `seen` set as it loops
+--- check
+cases("has_duplicate", [([1, 2, 3, 1], True), ([1, 2, 3, 4], False), ([], False), ([5, 5], True)])
+assert ".add(" in _src, "Track values with a set and `.add()`."
+--- solution
+def has_duplicate(nums):
+    seen = set()
+    for x in nums:
+        if x in seen:
+            return True
+        seen.add(x)
+    return False
+--- task
+Store the values that appear in both `nums` and `[1, 2, 5, 8]` in `common`, using `&`
+--- check
+need("common")
+expect(common, {1, 2, 8}, "`common`")
+assert "&" in _src, "Use the `&` operator on two sets."
+--- solution
+common = set(nums) & {1, 2, 5, 8}
+--- task
+Write `longest_streak(nums)` that returns the length of the longest run of consecutive integers (in any order). Only start counting from a number `x` when `x - 1` is not in the set
+--- check
+cases("longest_streak", [([100, 4, 200, 1, 3, 2], 4), ([], 0), ([0, 3, 7, 2, 5, 8, 4, 6, 0, 1], 9), ([7], 1)])
+--- solution
+def longest_streak(nums):
+    s = set(nums)
+    best = 0
+    for x in s:
+        if x - 1 not in s:
+            length = 1
+            while x + length in s:
+                length += 1
+            best = max(best, length)
+    return best
+
+=== dicts
+title: Dictionaries 101
+part: 2
+--- theory
+A set answers "have I seen this?" A **dictionary** answers "what do I know about this?" It maps **keys** to **values**, with the same O(1) hash-table speed. Dicts are the single most important data structure in NeetCode. Whenever a problem says "count", "group", "remember the index of" or "look up", reach for one.
+
+```
+ages = {"ana": 31, "ben": 27}
+ages["cy"] = 22                 # add or overwrite
+ages["ben"]                     # 27 (KeyError if missing!)
+ages⟦.get⟧("dan", -1)              # -1, a safe lookup with a default
+"ana" ⟦in⟧ ages                    # True (checks keys)
+for name, age in ages⟦.items()⟧:   # loop over key/value pairs
+    ...
+```
+
+Two patterns cover most problems:
+
+| Pattern | Code |
+| **Counting** | `count[x] = count.get(x, 0) + 1` |
+| **Index map** | `pos[x] = i`, then later `if target - x in pos:` |
+
+The index-map pattern is exactly how *Two Sum* goes from O(n²) to O(n). As you walk the list, you ask the dict whether the number you need has already appeared.
+--- tip
+Since Python 3.7, dicts remember **insertion order**. Looping over a dict gives keys in the order you added them.
+--- exercise
+You have `nums` again, plus a small dict of ages.
+--- setup
+nums = [3, 8, 1, 9, 4, 8, 2]
+ages = {"ana": 31, "ben": 27}
+--- starter
+print(ages)
+--- task
+Add `"cy"` with age `22` to `ages`, then store Ben's age in `ben_age`
+--- check
+need("ben_age")
+assert ages.get("cy") == 22, f"`ages` is {ages}. Add the key \"cy\" with value 22."
+expect(ben_age, 27, "`ben_age`")
+--- solution
+ages["cy"] = 22
+ben_age = ages["ben"]
+--- task
+Store Dan's age in `dan_age` using `.get`, so that it's `-1` because Dan is missing
+--- check
+need("dan_age")
+expect(dan_age, -1, "`dan_age`")
+assert ".get(" in _src, "Use `ages.get(key, default)`."
+--- solution
+dan_age = ages.get("dan", -1)
+--- task
+Build `counts`, a dict that maps each value in `nums` to how many times it appears
+--- check
+need("counts")
+expect(counts, {3: 1, 8: 2, 1: 1, 9: 1, 4: 1, 2: 1}, "`counts`")
+--- solution
+counts = {}
+for x in nums:
+    counts[x] = counts.get(x, 0) + 1
+--- task
+Write `two_sum(nums, target)` that returns the indexes `[i, j]` (with `i < j`) of the two numbers that add up to `target`, in one pass with a dict of value → index
+--- check
+cases("two_sum", [(([2, 7, 11, 15], 9), [0, 1]), (([3, 2, 4], 6), [1, 2]), (([3, 3], 6), [0, 1])])
+--- solution
+def two_sum(nums, target):
+    seen = {}
+    for i, x in enumerate(nums):
+        if target - x in seen:
+            return [seen[target - x], i]
+        seen[x] = i
+
+=== counter-defaultdict
+title: Counter & defaultdict
+part: 2
+--- theory
+You just wrote `counts[x] = counts.get(x, 0) + 1` by hand. Python's `collections` module has two dict upgrades that make counting and grouping one-liners:
+
+```
+from collections import Counter, defaultdict
+
+c = ⟦Counter⟧("banana")        # Counter({'a': 3, 'n': 2, 'b': 1})
+c["z"]                       # 0, missing keys count as zero
+c.⟦most_common⟧(2)             # [('a', 3), ('n', 2)]
+Counter(s) == Counter(t)     # True when s and t are anagrams
+
+groups = ⟦defaultdict(list)⟧   # missing keys start as []
+groups["x"].append(1)        # no KeyError, no setup needed
+```
+
+`defaultdict(int)` starts missing keys at `0` and `defaultdict(set)` starts them as an empty set. The **grouping** pattern is: compute a *key* that identical things share, then append each item to `groups[key]`.
+
+| Want to group... | Key |
+| anagrams | `tuple(sorted(word))` or a 26-letter count tuple |
+| by length | `len(word)` |
+| grid cells by 3×3 box | `(r // 3, c // 3)` |
+
+Dict keys must be hashable, so convert a list key with `tuple(...)` first.
+--- tip
+`sorted("eat")` returns a *list* `['a', 'e', 't']`. You can't use a list as a dict key, so wrap it: `tuple(sorted(w))`, or join it back into a string with `"".join(sorted(w))`.
+--- exercise
+Now you have a list of `words`. `Counter` and `defaultdict` are already imported.
+--- setup
+from collections import Counter, defaultdict
+words = ["eat", "tea", "tan", "ate", "nat", "bat"]
+word = "neetcode"
+--- starter
+print(Counter(word))
+--- task
+Store a `Counter` of the letters of `word` in `letters`, then store how many `"e"`s it has in `num_e`
+--- check
+need("letters", "num_e")
+assert isinstance(letters, Counter), "`letters` should be a Counter."
+expect(num_e, 3, "`num_e`")
+--- solution
+letters = Counter(word)
+num_e = letters["e"]
+--- task
+Write `is_anagram(s, t)` using `Counter`
+--- check
+cases("is_anagram", [(("anagram", "nagaram"), True), (("rat", "car"), False), (("ab", "abb"), False), (("", ""), True)])
+--- solution
+def is_anagram(s, t):
+    return Counter(s) == Counter(t)
+--- task
+Store the 2 most common letters of `"banana"` (most frequent first) in `top2`, as a list of letters, using `most_common`
+--- check
+need("top2")
+expect(list(top2), ["a", "n"], "`top2`")
+assert "most_common" in _src, "Use `.most_common(2)`."
+--- solution
+top2 = [ch for ch, _ in Counter("banana").most_common(2)]
+--- task
+Use a `defaultdict(list)` to build `by_first`, which maps each first letter to the words in `words` that start with it, in order
+--- check
+need("by_first")
+assert isinstance(by_first, defaultdict), "`by_first` should be a defaultdict."
+expect(dict(by_first), {"e": ["eat"], "t": ["tea", "tan"], "a": ["ate"], "n": ["nat"], "b": ["bat"]}, "`by_first`")
+--- solution
+by_first = defaultdict(list)
+for w in words:
+    by_first[w[0]].append(w)
+--- task
+Write `group_anagrams(words)` that returns a list of groups, where each group is a list of words that are anagrams of each other (any order)
+--- check
+cases("group_anagrams", [(["eat", "tea", "tan", "ate", "nat", "bat"], [["bat"], ["nat", "tan"], ["ate", "eat", "tea"]]), ([""], [[""]]), (["a"], [["a"]])], norm=nested_sorted)
+--- solution
+def group_anagrams(words):
+    groups = defaultdict(list)
+    for w in words:
+        groups[tuple(sorted(w))].append(w)
+    return list(groups.values())
+
+=== characters
+title: Strings & characters
+part: 2
+--- theory
+String problems come with their own toolbox. You'll clean input, compare letters, count characters into a fixed-size array, and build output efficiently.
+
+```
+c.⟦isalnum⟧()  c.isalpha()  c.isdigit()     # character tests
+s.lower()  s.upper()  s.strip()  s.split(",")
+⟦ord⟧("a")      # 97, a character's number
+⟦chr⟧(98)       # "b"
+ord(c) - ord("a")   # 0..25, the letter's position in the alphabet
+⟦"".join⟧(parts)    # glue a list of strings together
+```
+
+Strings are immutable, so `result += ch` inside a loop may copy the whole string every time. The idiomatic approach is to collect pieces in a list and call `"".join(...)` once at the end.
+
+| Task | Idiom |
+| keep only letters & digits | `"".join(c for c in s if c.isalnum())` |
+| 26-letter count array | `count = [0] * 26` then `count[ord(c) - ord("a")] += 1` |
+| number ↔ text | `str(42)`, `int("42")` |
+| split on spaces | `s.split()` |
+| formatted string | `f"{len(s)}#{s}"` |
+--- tip
+A 26-element count list compares in O(26). Two strings are anagrams exactly when their count arrays are equal, and `tuple(count)` makes a great dict key for *Group Anagrams*.
+--- exercise
+Clean, count and encode some strings.
+--- setup
+phrase = "A man, a plan, a canal: Panama"
+word = "neetcode"
+--- starter
+print(phrase.lower())
+--- task
+Build `clean`: only the letters and digits from `phrase`, lowercased, using `isalnum` and `"".join`
+--- check
+need("clean")
+expect(clean, "amanaplanacanalpanama", "`clean`")
+assert "join(" in _src, "Build it with `\"\".join(...)`."
+--- solution
+clean = "".join(c.lower() for c in phrase if c.isalnum())
+--- task
+Store whether `clean` is a palindrome in `is_pal`
+--- check
+need("is_pal")
+expect(is_pal, True, "`is_pal`")
+--- solution
+is_pal = clean == clean[::-1]
+--- task
+Build `freq`, a list of 26 counts where `freq[i]` counts the letter `chr(ord("a") + i)` in `word`, using `ord`
+--- check
+need("freq")
+want = [0] * 26
+for ch in word:
+    want[ord(ch) - 97] += 1
+expect(freq, want, "`freq`")
+--- solution
+freq = [0] * 26
+for c in word:
+    freq[ord(c) - ord("a")] += 1
+--- task
+Write `encode(strs)` and `decode(s)` so that `decode(encode(strs)) == strs` for any list of strings. Hint: prefix each string with its length and a `#`
+--- check
+need("encode", "decode")
+for strs in [["neet", "code"], [""], [], ["#", "a#b", "12#3"], ["we", "say", ":", "yes"]]:
+    e = call(encode, (strs,), "encode")
+    assert isinstance(e, str), "`encode` should return a single string."
+    expect(call(decode, (e,), "decode"), strs, f"decode(encode({strs!r}))")
+--- solution
+def encode(strs):
+    return "".join(f"{len(s)}#{s}" for s in strs)
+
+def decode(s):
+    out, i = [], 0
+    while i < len(s):
+        j = s.index("#", i)
+        n = int(s[i:j])
+        out.append(s[j + 1 : j + 1 + n])
+        i = j + 1 + n
+    return out
+
+=== comprehensions
+title: Comprehensions
+part: 2
+--- theory
+You've written a lot of "make an empty list, loop, append" code. Python has a compact form for exactly that, called a **comprehension**:
+
+```
+squares = ⟦[x * x for x in nums]⟧
+evens   = [x for x in nums ⟦if x % 2 == 0⟧]
+index   = ⟦{x: i for i, x in enumerate(nums)}⟧   # dict comprehension
+letters = ⟦{c for c in word}⟧                    # set comprehension
+pairs   = [(i, j) for i in range(3) for j in range(i + 1, 3)]
+```
+
+Read it left to right: "*expression* **for** *each item* **in** *iterable* **if** *condition*". Nested `for`s run in the same order as nested loops would.
+
+Without the brackets you get a **generator expression**, which feeds values one at a time into a function without building a list:
+
+| Code | Meaning |
+| `sum(x * x for x in nums)` | sum of squares |
+| `any(x < 0 for x in nums)` | is any item negative? (stops early) |
+| `all(c.isdigit() for c in s)` | are all characters digits? |
+| `max(len(w) for w in words)` | longest word length |
+
+Use comprehensions to *build* collections. If the loop body has side effects or several steps, a normal loop is clearer.
+--- tip
+In a dict comprehension, a repeated key keeps the **last** value. `{x: i for i, x in enumerate([8, 1, 8])}` is `{8: 2, 1: 1}`.
+--- exercise
+Use one comprehension (or generator expression) per task.
+--- setup
+nums = [3, 8, 1, 9, 4, 8, 2]
+--- starter
+print([x for x in nums])
+--- task
+Store the square of each value in `nums` in `squares`, using a list comprehension
+--- check
+need("squares")
+expect(squares, [9, 64, 1, 81, 16, 64, 4], "`squares`")
+--- solution
+squares = [x * x for x in nums]
+--- task
+Store only the even values of `nums` in `evens`
+--- check
+need("evens")
+expect(evens, [8, 4, 8, 2], "`evens`")
+--- solution
+evens = [x for x in nums if x % 2 == 0]
+--- task
+Build `index_of`, a dict comprehension that maps each value in `nums` to its index (later duplicates win)
+--- check
+need("index_of")
+expect(index_of, {3: 0, 8: 5, 1: 2, 9: 3, 4: 4, 2: 6}, "`index_of`")
+--- solution
+index_of = {x: i for i, x in enumerate(nums)}
+--- task
+Store whether every value in `nums` is positive in `all_positive`, using `all(...)`
+--- check
+need("all_positive")
+expect(all_positive, True, "`all_positive`")
+assert "all(" in _src, "Use `all(...)` with a generator expression."
+--- solution
+all_positive = all(x > 0 for x in nums)
+--- task
+Store every pair `(i, j)` with `0 <= i < j < 4` in `pairs` (in loop order), using a nested comprehension
+--- check
+need("pairs")
+expect(pairs, [(0, 1), (0, 2), (0, 3), (1, 2), (1, 3), (2, 3)], "`pairs`")
+--- solution
+pairs = [(i, j) for i in range(4) for j in range(i + 1, 4)]
+
+=== grids
+title: Grids (2-D lists)
+part: 2
+--- theory
+Islands, Sudoku boards, matrices, DP tables: a huge slice of NeetCode is played on a **grid**. In Python a grid is just a list of lists. `grid[r]` is a row, and `grid[r][c]` is one cell.
+
+```
+rows, cols = len(grid), len(grid[0])
+zeros = ⟦[[0] * cols for _ in range(rows)]⟧     # independent rows
+
+DIRS = [(1, 0), (-1, 0), (0, 1), (0, -1)]       # down, up, right, left
+for dr, dc in DIRS:
+    nr, nc = r + dr, c + dc
+    if ⟦0 <= nr < rows and 0 <= nc < cols⟧:     # bounds check
+        ...
+```
+
+| Task | Idiom |
+| visit every cell | `for r in range(rows): for c in range(cols):` |
+| columns / transpose | `[list(col) for col in zip(*grid)]` |
+| reverse each row | `for row in grid: row.reverse()` |
+| 3×3 box of a cell | `(r // 3, c // 3)` |
+| copy a grid | `[row[:] for row in grid]` |
+
+The directions list plus the chained bounds check is the template for every grid DFS and BFS you'll write in the Graphs part.
+--- tip
+**Never** write `[[0] * cols] * rows`. It makes `rows` references to the *same* row, so changing one cell changes the whole column. Always build rows inside a comprehension.
+--- exercise
+Here's a 3×3 grid.
+--- setup
+grid = [[1, 2, 3], [4, 5, 6], [7, 8, 9]]
+--- starter
+for row in grid:
+    print(row)
+--- task
+Store the number of rows and columns of `grid` in `rows` and `cols`
+--- check
+need("rows", "cols")
+expect((rows, cols), (3, 3), "`(rows, cols)`")
+--- solution
+rows, cols = len(grid), len(grid[0])
+--- task
+Create `zeros`, a grid of 3 rows × 4 columns filled with `0`, whose rows are independent lists
+--- check
+need("zeros")
+expect(zeros, [[0] * 4 for _ in range(3)], "`zeros`")
+assert zeros[0] is not zeros[1], "Your rows are the same list object. Build them inside a comprehension."
+--- solution
+zeros = [[0] * 4 for _ in range(3)]
+--- task
+Write `neighbors(r, c)` that returns a list of the in-bounds up/down/left/right neighbor *values* of `grid[r][c]` (any order)
+--- check
+cases("neighbors", [((0, 0), [2, 4]), ((1, 1), [2, 4, 6, 8]), ((2, 1), [7, 9, 5])], norm=sorted)
+--- solution
+def neighbors(r, c):
+    out = []
+    for dr, dc in [(1, 0), (-1, 0), (0, 1), (0, -1)]:
+        nr, nc = r + dr, c + dc
+        if 0 <= nr < len(grid) and 0 <= nc < len(grid[0]):
+            out.append(grid[nr][nc])
+    return out
+--- task
+Store the transpose of `grid` (rows become columns) in `transposed`, as a list of lists
+--- check
+need("transposed")
+expect(transposed, [[1, 4, 7], [2, 5, 8], [3, 6, 9]], "`transposed`")
+--- solution
+transposed = [list(col) for col in zip(*grid)]
+--- task
+Write `rotate(matrix)` that rotates a square matrix 90° clockwise **in place** (transpose, then reverse each row). It doesn't need to return anything
+--- check
+need("rotate")
+for m, want in [([[1, 2], [3, 4]], [[3, 1], [4, 2]]), ([[1, 2, 3], [4, 5, 6], [7, 8, 9]], [[7, 4, 1], [8, 5, 2], [9, 6, 3]]), ([[1]], [[1]])]:
+    orig = [row[:] for row in m]
+    call(lambda mm: (rotate(mm), mm)[1], (m,), "rotate")
+    rotate(m)
+    expect(m, want, f"the matrix {orig} after rotate()")
+--- solution
+def rotate(matrix):
+    n = len(matrix)
+    for i in range(n):
+        for j in range(i + 1, n):
+            matrix[i][j], matrix[j][i] = matrix[j][i], matrix[i][j]
+    for row in matrix:
+        row.reverse()
+
+=== sorting
+title: Sorting with keys
+part: 2
+--- theory
+Sorting is the first move in a surprising number of solutions: 3Sum, Merge Intervals, Car Fleet, Meeting Rooms. Python gives you two ways to do it:
+
+```
+new_list = ⟦sorted(nums)⟧            # returns a NEW sorted list
+nums⟦.sort()⟧                        # sorts in place, returns None!
+sorted(nums, ⟦reverse=True⟧)         # largest first
+sorted(words, ⟦key=len⟧)             # sort by a computed value
+intervals.sort(key=⟦lambda iv: iv[0]⟧)   # sort by start time
+```
+
+The `key` function is applied to each item, and the items are sorted by what it returns. A `lambda` is a tiny anonymous function: `lambda x: x[1]` means "given `x`, return `x[1]`".
+
+Tuples compare item by item, so returning a tuple from `key` gives you **tie-breakers**. Negating a number flips its direction:
+
+| Goal | Key |
+| by score, highest first | `key=lambda p: -p[1]` |
+| by score desc, then name asc | `key=lambda p: (-p[1], p[0])` |
+| letters of a word | `"".join(sorted(word))` |
+| by frequency | `sorted(count, key=count.get, reverse=True)` |
+
+Sorting costs O(n log n). That's usually fine, but remember it when a problem asks for O(n).
+--- tip
+`nums = nums.sort()` is a classic bug. `.sort()` returns `None`, so you just threw your list away. Use either `nums.sort()` or `nums = sorted(nums)`.
+--- exercise
+A few lists to sort. `Counter` is imported for the last task.
+--- setup
+from collections import Counter
+nums = [3, 8, 1, 9, 4, 8, 2]
+words = ["kiwi", "fig", "banana", "apple"]
+intervals = [[5, 7], [1, 3], [2, 4], [8, 9]]
+scores = [("bo", 90), ("al", 85), ("cy", 90), ("di", 70)]
+--- starter
+print(sorted(nums))
+--- task
+Store a sorted copy of `nums` in `ascending`, leaving `nums` unchanged
+--- check
+need("ascending")
+expect(ascending, [1, 2, 3, 4, 8, 8, 9], "`ascending`")
+expect(nums, [3, 8, 1, 9, 4, 8, 2], "`nums` (it should be unchanged)")
+--- solution
+ascending = sorted(nums)
+--- task
+Store `words` sorted from shortest to longest in `by_len`
+--- check
+need("by_len")
+expect(by_len, ["fig", "kiwi", "apple", "banana"], "`by_len`")
+--- solution
+by_len = sorted(words, key=len)
+--- task
+Sort `intervals` **in place** by their start value
+--- check
+expect(intervals, [[1, 3], [2, 4], [5, 7], [8, 9]], "`intervals`")
+assert ".sort(" in _src, "Sort in place with `intervals.sort(...)`."
+--- solution
+intervals.sort(key=lambda iv: iv[0])
+--- task
+Store `scores` sorted by score (highest first), breaking ties by name (A to Z), in `ranked`
+--- check
+need("ranked")
+expect(ranked, [("bo", 90), ("cy", 90), ("al", 85), ("di", 70)], "`ranked`")
+--- solution
+ranked = sorted(scores, key=lambda p: (-p[1], p[0]))
+--- task
+Write `top_k_frequent(nums, k)` that returns the `k` most frequent values (any order)
+--- check
+cases("top_k_frequent", [(([1, 1, 1, 2, 2, 3], 2), [1, 2]), (([1], 1), [1]), (([4, 4, 5, 5, 5, 6], 1), [5])], norm=sorted)
+--- solution
+def top_k_frequent(nums, k):
+    count = Counter(nums)
+    return sorted(count, key=count.get, reverse=True)[:k]
+
+=== references
+title: A short note on references & copies
+part: 2
+--- theory
+A Python variable is a **name** that points at an object. It isn't a box that holds a copy. So `b = a` makes two names for the *same* list, and changing one changes "both". This causes some of the most confusing bugs you'll hit, especially in backtracking.
+
+```
+b = a          # same list, two names
+b = ⟦a[:]⟧       # shallow copy (also list(a) or a.copy())
+g2 = ⟦[row[:] for row in grid]⟧   # copy a grid's rows too
+res.append(⟦path[:]⟧)             # snapshot, not a live reference
+```
+
+Use `None` to mean "no value yet", and test it with `is None`. Don't write `if not x`, because `0` and `[]` are falsy too.
+
+Avoid **mutable default arguments** like `def f(x, seen=[])`. That list is created once and shared across every call. Write `seen=None`, then `if seen is None: seen = []`.
+--- tip
+In backtracking you keep one `path` list and append/pop as you explore. If you `res.append(path)` without copying, every entry in `res` points to the same list, which ends up empty.
+--- exercise
+The editor starts with a buggy `collect` function. Fix it as part of the tasks.
+--- setup
+a = [1, 2, 3]
+grid = [[0, 0], [0, 0]]
+--- starter
+def collect():
+    res, path = [], []
+    for x in [1, 2, 3]:
+        path.append(x)
+        res.append(path)
+    return res
+
+print(collect())
+--- task
+Make `b` an independent copy of `a`, then append `4` to `b`. `a` must stay `[1, 2, 3]`
+--- check
+need("b")
+expect(a, [1, 2, 3], "`a`")
+expect(b, [1, 2, 3, 4], "`b`")
+--- solution
+b = a[:]
+b.append(4)
+--- task
+Make `g2`, a copy of `grid` whose rows are copies too, then set `g2[0][0] = 1`. `grid` must stay all zeros
+--- check
+need("g2")
+expect(grid, [[0, 0], [0, 0]], "`grid`")
+expect(g2, [[1, 0], [0, 0]], "`g2`")
+--- solution
+g2 = [row[:] for row in grid]
+g2[0][0] = 1
+--- task
+Fix `collect()` so it returns `[[1], [1, 2], [1, 2, 3]]`
+--- check
+cases("collect", [((), [[1], [1, 2], [1, 2, 3]])])
+--- solution
+def collect():
+    res, path = [], []
+    for x in [1, 2, 3]:
+        path.append(x)
+        res.append(path[:])
+    return res
+--- task
+Write `first_negative(nums)` that returns the first negative number, or `None` if there isn't one
+--- check
+cases("first_negative", [([3, 0, -2, -5], -2), ([1, 2], None), ([], None), ([-1], -1)])
+--- solution
+def first_negative(nums):
+    for x in nums:
+        if x < 0:
+            return x
+    return None
+
+=== review-hashing
+title: Review: The hashing toolkit
+kind: review
+part: 2
+--- theory
+You now have the full Python collections toolkit: functions, sets, dicts, `Counter`, `defaultdict`, string tricks, comprehensions, grids and sorting. There's no new theory here, just a new dataset. Each task needs a different combination of these tools.
+
+```
+set()  x in s  s.add(x)                 d.get(k, 0)  d.items()
+Counter(xs).most_common(k)              defaultdict(list)
+[f(x) for x in xs if cond]              {k: v for ...}
+sorted(xs, key=lambda x: (-a, b))       "".join(parts)  ord(c) - ord("a")
+```
+--- tip
+A dict comprehension keeps the *last* duplicate. When you want the *first* time something appears, use a loop with `if name not in first_seen:`.
+--- exercise
+`log` lists the users who visited a site, in order.
+--- setup
+from collections import Counter, defaultdict
+log = ["alice", "bob", "alice", "carol", "bob", "alice"]
+--- starter
+print(log)
+--- task
+Store the number of distinct visitors in `visitors`
+--- check
+need("visitors")
+expect(visitors, 3, "`visitors`")
+--- solution
+visitors = len(set(log))
+--- task
+Store the name of the most frequent visitor in `top_user`
+--- check
+need("top_user")
+expect(top_user, "alice", "`top_user`")
+--- solution
+top_user = Counter(log).most_common(1)[0][0]
+--- task
+Build `first_seen`, a dict mapping each name to the index of its **first** visit
+--- check
+need("first_seen")
+expect(first_seen, {"alice": 0, "bob": 1, "carol": 3}, "`first_seen`")
+--- solution
+first_seen = {}
+for i, name in enumerate(log):
+    if name not in first_seen:
+        first_seen[name] = i
+--- task
+Store the distinct names sorted by number of visits (most first), with ties broken alphabetically, in `ranking`
+--- check
+need("ranking")
+expect(ranking, ["alice", "bob", "carol"], "`ranking`")
+--- solution
+cnt = Counter(log)
+ranking = sorted(cnt, key=lambda name: (-cnt[name], name))
+--- task
+Write `first_unique(s)` that returns the index of the first character that appears only once in `s`, or `-1`
+--- check
+cases("first_unique", [("leetcode", 0), ("loveleetcode", 2), ("aabb", -1), ("z", 0)])
+--- solution
+def first_unique(s):
+    cnt = Counter(s)
+    for i, ch in enumerate(s):
+        if cnt[ch] == 1:
+            return i
+    return -1

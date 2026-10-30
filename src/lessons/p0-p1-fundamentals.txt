@@ -1,0 +1,549 @@
+=== intro
+title: Introduction to PythonBOLT
+kind: intro
+part: 0
+--- theory
+Welcome to PythonBOLT! This is a series of interactive lessons that teach you the Python you need to attempt every problem on the **NeetCode 150**, using real Python running right in your browser.
+
+Every LeetCode-style problem has the same shape. You get an input (a list of numbers, a string, a tree, a grid) and you write a function that returns an answer. The algorithm is the hard part, but you can't even *start* on the algorithm if you're fighting the language. Was it `pop(0)` or `popleft()`? Why did all my grid rows change at once? How do I make a max-heap?
+
+The good news is that the Python you need is small: around a dozen built-ins, six data structures and a handful of idioms. You just need to be *fluent* in it. Here's what a solution looks like on LeetCode:
+
+```
+class Solution:
+    def twoSum(self, nums: List[int], target: int) -> List[int]:
+        seen = {}
+        for i, x in enumerate(nums):
+            if target - x in seen:
+                return [seen[target - x], i]
+            seen[x] = i
+```
+
+By the end of the Dictionaries lesson every line of that will feel obvious.
+
+### How the lessons work
+
+Each lesson introduces **one** concept and ends with an interactive exercise. The data you're working with is shown above the editor, and the editor starts with code you can run straight away. Work through the tasks in order. Your code is checked against hidden test cases, and you get a ✓ when it's right. If you get stuck, every task has a solution you can reveal.
+
+The course moves in six parts: **fundamentals → collections → pattern idioms → objects & recursion → graphs → DP & math**. After every few lessons there's a **review** with a new dataset and no new theory, just practice combining what you know. Each lesson also lists the NeetCode problems it *unlocks*: once you finish it, you have all the Python those problems need.
+
+If you already know some Python, feel free to skip ahead using the lesson list. We still recommend working through everything, because the exercises are built around the exact tricks NeetCode solutions use.
+--- tip
+The exercises run on the real CPython interpreter, compiled to WebAssembly. The first run takes a few seconds while Python loads. After that it's instant.
+
+=== variables
+title: Variables, numbers & math
+part: 1
+--- theory
+Almost every solution keeps track of something as it goes: a running total, the best answer so far, a count. In Python you store these in **variables**. You don't declare a type. You just assign, and you can reassign whenever you like.
+
+```
+total = 0
+best = ⟦float('inf')⟧      # "infinity", larger than any number
+a, b = 1, 2             # assign two at once
+⟦a, b = b, a⟧             # swap, no temp variable needed
+total ⟦+=⟧ 5              # same as total = total + 5
+```
+
+Python's arithmetic has two operators you'll use constantly in algorithms: `//` (floor division) and `%` (remainder). Together they split a number into its parts. For example, `37 // 10` is `3` and `37 % 10` is `7`.
+
+| Operator | Meaning | Example | Result |
+| `+ - *` | add, subtract, multiply | `7 * 3` | `21` |
+| `/` | true division (always a float) | `7 / 2` | `3.5` |
+| `//` | floor division | `7 // 2` | `3` |
+| `%` | remainder (modulo) | `7 % 2` | `1` |
+| `**` | power | `2 ** 10` | `1024` |
+| `abs()` `min()` `max()` | built-in helpers | `max(3, 9)` | `9` |
+
+`float('inf')` and `float('-inf')` are the classic starting values when you're searching for a minimum or a maximum, because any real number will beat them.
+--- tip
+`//` rounds **down** toward negative infinity, so `-7 // 2` is `-4`, not `-3`. When a problem says "truncate toward zero" (like *Evaluate Reverse Polish Notation*), use `int(a / b)` instead.
+--- exercise
+Throughout these first lessons you'll work with a few small values that are already defined for you. Write your code in the editor and press **Run**.
+--- setup
+a = 17
+b = 5
+--- starter
+# a and b are already defined. Try: print(a, b)
+print(a, b)
+--- task
+Store the sum of `a` and `b` in a variable called `total`
+--- check
+need("total")
+expect(total, 22, "`total`")
+--- solution
+total = a + b
+--- task
+Store `a` floor-divided by `b` in `quotient`, and the remainder in `remainder`
+--- check
+need("quotient", "remainder")
+expect(quotient, 3, "`quotient`")
+expect(remainder, 2, "`remainder`")
+--- solution
+quotient = a // b
+remainder = a % b
+--- task
+Store the larger of `a` and `b` in `biggest` using a built-in function
+--- check
+need("biggest")
+expect(biggest, 17, "`biggest`")
+assert "max(" in _src, "Use the built-in `max()` function."
+--- solution
+biggest = max(a, b)
+--- task
+Set `best` to positive infinity, the starting value for a "find the minimum" search
+--- check
+need("best")
+expect(best, float("inf"), "`best`")
+--- solution
+best = float('inf')
+--- task
+Swap `a` and `b` in a single line, so `a` ends up as `5` and `b` as `17`
+--- check
+assert (a, b) == (5, 17), f"After your code, a = {a} and b = {b}. Try `a, b = b, a`."
+--- solution
+a, b = b, a
+
+=== lists
+title: Lists 101
+part: 1
+--- theory
+In Lesson 1 you stored single values. But nearly every NeetCode problem hands you *many* values at once: `nums`, a **list**. A list keeps items in order, and you get any item instantly by its position, called its **index**. Indexes start at `0`.
+
+```
+nums = [3, 8, 1, 9, 4]
+nums[0]          # 3, the first item
+nums⟦[-1]⟧         # 4, negative indexes count from the end
+len(nums)        # 5
+nums⟦.append(10)⟧  # add to the end
+nums⟦.pop()⟧       # remove the last item and return it
+nums[1] = 0      # replace an item
+9 ⟦in⟧ nums        # True
+```
+
+| Operation | Example | Cost |
+| index / assign | `nums[i]`, `nums[i] = x` | O(1) |
+| append to end | `nums.append(x)` | O(1) |
+| remove from end | `nums.pop()` | O(1) |
+| length | `len(nums)` | O(1) |
+| membership | `x in nums` | O(n), scans the list |
+
+Remember that last row. Checking `x in nums` walks the whole list. That's fine once, but slow if you do it inside a loop. We'll fix that in the Sets lesson.
+--- tip
+The last valid index is `len(nums) - 1`. `nums[len(nums)]` raises an `IndexError`. This off-by-one mistake causes more failed LeetCode submissions than almost anything else, which is why `nums[-1]` is so handy.
+--- exercise
+A list called `nums` is defined for you. Complete each task in the editor. You can keep your earlier code, since each task checks only its own variables.
+--- setup
+nums = [3, 8, 1, 9, 4]
+--- starter
+print(nums)
+--- task
+Store the first item of `nums` in `first`, and the last item in `last` using a negative index
+--- check
+need("first", "last")
+expect(first, 3, "`first`")
+expect(last, 4, "`last`")
+assert "[-1]" in _src, "Use a negative index like `nums[-1]` for the last item."
+--- solution
+first = nums[0]
+last = nums[-1]
+--- task
+Store the number of items in `nums` in `n`
+--- check
+need("n")
+expect(n, 5, "`n`")
+--- solution
+n = len(nums)
+--- task
+Append the number `10` to the end of `nums`
+--- check
+assert len(nums) == 6 and nums[-1] == 10, f"`nums` is {nums}. It should end with 10."
+--- solution
+nums.append(10)
+--- task
+Change the second item of `nums` (index `1`) to `0`
+--- check
+expect(nums[1], 0, "`nums[1]`")
+--- solution
+nums[1] = 0
+--- task
+Store whether `9` is in `nums` in `has_nine`
+--- check
+need("has_nine")
+expect(has_nine, True, "`has_nine`")
+--- solution
+has_nine = 9 in nums
+
+=== slicing-strings
+title: Slicing & strings
+part: 1
+--- theory
+You know how to grab one item. Often you want a whole *range* of them: the first half of an array, everything after index `i`, or the whole thing reversed. That's a **slice**.
+
+```
+nums[⟦start:stop⟧]       # from start up to, but NOT including, stop
+nums[⟦start:stop:step⟧]
+```
+
+Leave out `start` to begin at the front, and leave out `stop` to run to the end. A step of `-1` walks backwards, which gives you the most famous Python one-liner: `[::-1]` reverses a sequence.
+
+| Slice (with `nums = [3, 8, 1, 9, 4]`) | Result |
+| `nums[1:3]` | `[8, 1]` |
+| `nums[:2]` | `[3, 8]` |
+| `nums[2:]` | `[1, 9, 4]` |
+| `nums[::2]` | `[3, 1, 4]` |
+| `nums[::-1]` | `[4, 9, 1, 8, 3]` |
+
+**Strings** work the same way. `word[0]`, `word[-1]`, `word[2:5]`, `len(word)` and `"tc" in word` all do what you'd expect. One big difference: strings are **immutable**. `word[0] = "N"` raises an error, so you build a *new* string instead. That's why `s == s[::-1]` is the go-to palindrome check.
+--- tip
+Slicing never raises an `IndexError`. `nums[2:100]` just returns whatever exists. But a slice **copies** the items, so `nums[1:]` inside a loop costs O(n) every time.
+--- exercise
+Now you have a list `nums` and a string `word` to work with.
+--- setup
+nums = [3, 8, 1, 9, 4]
+word = "neetcode"
+--- starter
+print(nums, word)
+--- task
+Store the first three items of `nums` in `head`
+--- check
+need("head")
+expect(head, [3, 8, 1], "`head`")
+--- solution
+head = nums[:3]
+--- task
+Store everything except the first item of `nums` in `tail`
+--- check
+need("tail")
+expect(tail, [8, 1, 9, 4], "`tail`")
+--- solution
+tail = nums[1:]
+--- task
+Store `word` reversed in `backwards`
+--- check
+need("backwards")
+expect(backwards, "edocteen", "`backwards`")
+--- solution
+backwards = word[::-1]
+--- task
+Store the substring `"code"` in `part` by slicing `word` (don't type the letters yourself)
+--- check
+need("part")
+expect(part, "code", "`part`")
+assert "word[" in _src and "'code'" not in _src and '"code"' not in _src, "Get it with a slice of `word`."
+--- solution
+part = word[4:]
+--- task
+Store whether the string `"racecar"` is a palindrome in `is_pal`, by comparing it with its reverse
+--- check
+need("is_pal")
+expect(is_pal, True, "`is_pal`")
+assert "[::-1]" in _src, "Compare the string with its reverse using `[::-1]`."
+--- solution
+is_pal = "racecar" == "racecar"[::-1]
+
+=== conditionals
+title: Conditionals & booleans
+part: 1
+--- theory
+Algorithms are full of decisions: is this pointer still in bounds, is this number bigger than the best so far, is the stack empty? Python makes decisions with `if`, `elif` and `else`. **Indentation** (4 spaces) marks which lines belong to each branch.
+
+```
+if x > best:
+    best = x
+⟦elif⟧ x == best:
+    ties += 1
+⟦else⟧:
+    pass
+```
+
+Combine conditions with the words `and`, `or` and `not`. Python also lets you **chain** comparisons, which is perfect for bounds checks: `0 <= i < len(nums)`.
+
+| Expression | Meaning |
+| `a == b`, `a != b` | equal / not equal |
+| `0 <= i < n` | chained: both comparisons must hold |
+| `a and b`, `a or b`, `not a` | boolean logic |
+| `x if cond else y` | one-line conditional expression |
+| `if not stack:` | true when `stack` is empty |
+
+Empty things are **falsy**: `[]`, `""`, `{}`, `0` and `None` all behave like `False` in an `if`. So `if not stack:` is the idiomatic "is it empty?" check.
+--- tip
+`and` and `or` **short-circuit**. In `i < len(nums) and nums[i] == target`, the right side only runs if the left side is true, so you can never index out of bounds. You'll use this guard in almost every two-pointer problem.
+--- exercise
+Use conditionals to complete each task.
+--- setup
+nums = [3, 8, 1, 9, 4]
+x = 7
+stack = []
+--- starter
+print(x, stack)
+--- task
+Set `size` to `"big"` if `x` is greater than 5, otherwise `"small"`
+--- check
+need("size")
+expect(size, "big", "`size`")
+--- solution
+size = "big" if x > 5 else "small"
+--- task
+Set `parity` to `"even"` or `"odd"` depending on `x`
+--- check
+need("parity")
+expect(parity, "odd", "`parity`")
+--- solution
+parity = "even" if x % 2 == 0 else "odd"
+--- task
+Set `in_bounds` to whether `x` is a valid index of `nums`, using a chained comparison
+--- check
+need("in_bounds")
+expect(in_bounds, False, "`in_bounds`")
+assert "len(nums)" in _src, "Compare against `len(nums)`, e.g. `0 <= x < len(nums)`."
+--- solution
+in_bounds = 0 <= x < len(nums)
+--- task
+Set `empty` to `True` if `stack` is empty, using `not`
+--- check
+need("empty")
+expect(empty, True, "`empty`")
+assert "not stack" in _src, "Use the truthiness check `not stack`."
+--- solution
+empty = not stack
+--- task
+Use `if`/`elif`/`else` to set `grade` to `"A"` if `x >= 9`, `"B"` if `x >= 7`, otherwise `"C"`
+--- check
+need("grade")
+expect(grade, "B", "`grade`")
+assert "elif" in _src, "Use an `elif` branch."
+--- solution
+if x >= 9:
+    grade = "A"
+elif x >= 7:
+    grade = "B"
+else:
+    grade = "C"
+
+=== for-loops
+title: for loops & range
+part: 1
+--- theory
+So far you've touched items one at a time by hand. Real solutions visit *every* item. A `for` loop runs its body once per item:
+
+```
+for x in nums:                  # each value
+    ...
+for i in ⟦range(len(nums))⟧:      # each index 0, 1, ..., n-1
+    ...
+for i, x in ⟦enumerate(nums)⟧:    # index AND value together
+    ...
+```
+
+`range(start, stop, step)` produces numbers up to, but not including, `stop`, just like slicing. Walking backwards is common in array problems:
+
+| Call | Produces |
+| `range(5)` | `0 1 2 3 4` |
+| `range(2, 5)` | `2 3 4` |
+| `range(0, 10, 3)` | `0 3 6 9` |
+| `range(4, -1, -1)` | `4 3 2 1 0` |
+
+The most important loop pattern is the **accumulator**: start a variable before the loop, then update it on every step. Running totals, running maximums and prefix sums are all accumulators.
+--- tip
+`enumerate` is more Pythonic than `range(len(nums))` when you need both the index and the value, and it reads exactly like the Two Sum solution from the introduction.
+--- exercise
+Loop over `nums` to complete each task. Don't use the built-ins `sum()` or `max()` here, because the point is to write the loop yourself.
+--- setup
+nums = [3, 8, 1, 9, 4]
+--- starter
+for x in nums:
+    print(x)
+--- task
+Add up `nums` into `total` with a `for` loop (no `sum()`)
+--- check
+need("total")
+expect(total, 25, "`total`")
+assert "sum(" not in _src, "Write the loop yourself instead of calling `sum()`."
+--- solution
+total = 0
+for x in nums:
+    total += x
+--- task
+Find the largest value in `nums` with a loop, starting from `float('-inf')`, and store it in `largest`
+--- check
+need("largest")
+expect(largest, 9, "`largest`")
+--- solution
+largest = float('-inf')
+for x in nums:
+    if x > largest:
+        largest = x
+--- task
+Store the index of the value `9` in `idx9`, using `enumerate`
+--- check
+need("idx9")
+expect(idx9, 3, "`idx9`")
+assert "enumerate(" in _src, "Use `enumerate(nums)`."
+--- solution
+for i, x in enumerate(nums):
+    if x == 9:
+        idx9 = i
+--- task
+Build `rev_idx`, the indexes of `nums` from last to first, by appending inside a loop over a backwards `range`
+--- check
+need("rev_idx")
+expect(rev_idx, [4, 3, 2, 1, 0], "`rev_idx`")
+assert "range(" in _src, "Loop over a backwards `range(...)`."
+--- solution
+rev_idx = []
+for i in range(len(nums) - 1, -1, -1):
+    rev_idx.append(i)
+--- task
+Build `prefix`, where `prefix[i]` is the sum of `nums[0]` through `nums[i]` (a running sum)
+--- check
+need("prefix")
+expect(prefix, [3, 11, 12, 21, 25], "`prefix`")
+--- solution
+prefix = []
+running = 0
+for x in nums:
+    running += x
+    prefix.append(running)
+
+=== while-zip
+title: while loops, break & zip
+part: 1
+--- theory
+A `for` loop is great when you know what you're iterating over. But sometimes you only know *when to stop*: two pointers closing in on each other, a number being divided down to zero, a search that ends once it finds something. That's what `while` is for.
+
+```
+⟦while⟧ n > 0:
+    digit = n % 10
+    n //= 10
+
+for x in nums:
+    if x < 0:
+        ⟦continue⟧   # skip to the next item
+    if x > 100:
+        ⟦break⟧      # leave the loop entirely
+```
+
+`zip` walks two (or more) sequences side by side, stopping at the shorter one. Zipping a list with itself shifted by one gives you every adjacent pair:
+
+| Code | Produces |
+| `zip([1, 2], ["a", "b"])` | `(1, 'a')`, `(2, 'b')` |
+| `zip(nums, nums[1:])` | `(nums[0], nums[1])`, `(nums[1], nums[2])`, ... |
+| `zip(*grid)` | the columns of a 2-D grid (more in the Grids lesson) |
+
+A `while` loop whose condition never becomes false runs forever. If an exercise seems frozen, PythonBOLT stops it after a few seconds and tells you.
+--- tip
+`while l < r:` is the heartbeat of the two-pointer technique (Part 3). You're writing the skeleton of dozens of NeetCode solutions here.
+--- exercise
+Use `while`, `break` and `zip` to complete each task.
+--- setup
+nums = [3, 8, 1, 9, 4]
+n = 37
+--- starter
+print(nums, n)
+--- task
+Using a `while` loop, count how many times you can floor-divide `n` by 2 before it reaches 0, and store the count in `steps`
+--- check
+need("steps")
+expect(steps, 6, "`steps`")
+assert "while" in _src, "Use a `while` loop."
+--- solution
+steps = 0
+while n > 0:
+    n //= 2
+    steps += 1
+--- task
+Store the index of the first value in `nums` greater than 5 in `first_big`, using a loop with `break`
+--- check
+need("first_big")
+expect(first_big, 1, "`first_big`")
+assert "break" in _src, "Stop the loop with `break` once you've found it."
+--- solution
+for i, x in enumerate(nums):
+    if x > 5:
+        first_big = i
+        break
+--- task
+Store the sum of the digits of `12345` in `digit_sum`, using `% 10` and `// 10` in a `while` loop
+--- check
+need("digit_sum")
+expect(digit_sum, 15, "`digit_sum`")
+assert "% 10" in _src or "%10" in _src, "Peel off digits with `% 10`."
+--- solution
+m = 12345
+digit_sum = 0
+while m:
+    digit_sum += m % 10
+    m //= 10
+--- task
+Use `zip` to build `diffs`, holding `nums[i+1] - nums[i]` for every adjacent pair
+--- check
+need("diffs")
+expect(diffs, [5, -7, 8, -5], "`diffs`")
+assert "zip(" in _src, "Use `zip(nums, nums[1:])`."
+--- solution
+diffs = []
+for a, b in zip(nums, nums[1:]):
+    diffs.append(b - a)
+
+=== review-fundamentals
+title: Review: Python fundamentals
+kind: review
+part: 1
+--- theory
+You've done a good job getting to this point! You know variables, lists, slices, strings, conditionals and both kinds of loop. That's enough to solve real problems.
+
+There's no new theory in this lesson. Instead you'll work with a **different dataset**, and each task needs a different combination of the tools you already have:
+
+```
+x = value            a, b = b, a          float('inf')
+nums[i]  nums[-1]    nums[a:b]  s[::-1]   len(nums)  nums.append(x)
+if / elif / else     0 <= i < n           not stack
+for i, x in enumerate(nums):              while cond:   break   zip(a, b)
+```
+--- tip
+Task 3 is a real NeetCode problem in disguise: *Best Time to Buy and Sell Stock*. The trick is to remember the cheapest price you've seen *so far* as you walk forward.
+--- exercise
+`prices[i]` is a stock's price on day `i`. You may need a different combination of tools for each task.
+--- setup
+prices = [7, 1, 5, 3, 6, 4]
+--- starter
+print(prices)
+--- task
+Store the lowest price in `cheapest`, and the day (index) it happens on in `cheap_day`
+--- check
+need("cheapest", "cheap_day")
+expect(cheapest, 1, "`cheapest`")
+expect(cheap_day, 1, "`cheap_day`")
+--- solution
+cheapest = min(prices)
+cheap_day = prices.index(cheapest)
+--- task
+Count the days on which the price went up compared with the previous day, and store the count in `up_days`
+--- check
+need("up_days")
+expect(up_days, 2, "`up_days`")
+--- solution
+up_days = 0
+for a, b in zip(prices, prices[1:]):
+    if b > a:
+        up_days += 1
+--- task
+Store in `best_profit` the most you could make by buying on one day and selling on a *later* day
+--- check
+need("best_profit")
+expect(best_profit, 5, "`best_profit`")
+--- solution
+lowest = float('inf')
+best_profit = 0
+for p in prices:
+    lowest = min(lowest, p)
+    best_profit = max(best_profit, p - lowest)
+--- task
+Store the prices from latest to earliest in `latest_first`, without changing `prices`
+--- check
+need("latest_first")
+expect(latest_first, [4, 6, 3, 5, 1, 7], "`latest_first`")
+expect(prices, [7, 1, 5, 3, 6, 4], "`prices` (it should be unchanged)")
+--- solution
+latest_first = prices[::-1]
