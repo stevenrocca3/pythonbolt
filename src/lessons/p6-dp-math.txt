@@ -1,0 +1,671 @@
+=== memoization
+title: Memoization with @cache
+part: 6
+--- theory
+Recursion from Part 4 has a hidden cost. `fib(n)` calls `fib(n - 1)` and `fib(n - 2)`, and each of those repeats the same work, so the call tree grows exponentially. **Dynamic programming** starts with one fix: *remember every answer you've already computed*. That's **memoization**, and Python does it for you with a decorator:
+
+```
+from functools import cache
+
+⟦@cache⟧                     # remembers every (args) -> result
+def fib(n):
+    if n < 2:
+        return n
+    return fib(n - 1) + fib(n - 2)
+```
+
+Now each `fib(k)` is computed once, so the whole thing is O(n). The recipe for most 1-D DP problems is:
+
+1. Define `dp(i)` in words: "the best answer for the suffix starting at index `i`".
+2. Write the **base case** (`i >= len(nums)`).
+3. Write the **choice**: `max(take, skip)`, `dp(i + 1) + dp(i + 2)` and so on.
+4. Put `@cache` on top.
+
+| Detail | Why it matters |
+| `@cache` / `@lru_cache(None)` | same thing (`cache` needs Python 3.9+) |
+| arguments must be hashable | pass an index `i` or a tuple, never a list |
+| define it *inside* your method | a fresh cache for every test case |
+| deep recursion | `sys.setrecursionlimit(...)`, or switch to tabulation |
+--- tip
+A hand-written memo works anywhere: `memo = {}`, then `if i in memo: return memo[i]` at the top and `memo[i] = ans` before returning. It's useful when an interviewer asks what `@cache` actually does.
+--- exercise
+`cache` and `lru_cache` are imported and the recursion limit is raised. Some tests use big inputs, so un-memoized code will be too slow.
+--- setup
+import sys
+from functools import cache, lru_cache
+sys.setrecursionlimit(10000)
+--- starter
+def slow_fib(n):
+    if n < 2:
+        return n
+    return slow_fib(n - 1) + slow_fib(n - 2)
+
+print(slow_fib(20))
+--- task
+Write `fib(n)` using `@cache` (it must handle `fib(90)` instantly)
+--- check
+cases("fib", [(0, 0), (1, 1), (10, 55), (90, 2880067194370816120)])
+--- solution
+@cache
+def fib(n):
+    if n < 2:
+        return n
+    return fib(n - 1) + fib(n - 2)
+--- task
+Write `climb_stairs(n)`: the number of distinct ways to climb `n` steps taking 1 or 2 at a time
+--- check
+cases("climb_stairs", [(1, 1), (2, 2), (3, 3), (45, 1836311903)])
+--- solution
+def climb_stairs(n):
+    @cache
+    def ways(i):
+        if i >= n:
+            return 1 if i == n else 0
+        return ways(i + 1) + ways(i + 2)
+    return ways(0)
+--- task
+Write `rob(nums)`: the most money you can steal from houses in a row without robbing two adjacent houses. Memoize on the index
+--- check
+cases("rob", [([1, 2, 3, 1], 4), ([2, 7, 9, 3, 1], 12), ([5], 5), (list(range(1, 801)), 160400)])
+--- solution
+def rob(nums):
+    @cache
+    def best(i):
+        if i >= len(nums):
+            return 0
+        return max(nums[i] + best(i + 2), best(i + 1))
+    return best(0)
+--- task
+Write `num_decodings(s)`: the number of ways to decode a digit string where `"1"` → A … `"26"` → Z
+--- check
+cases("num_decodings", [("12", 2), ("226", 3), ("06", 0), ("11106", 2), ("10", 1), ("1" * 60, 2504730781961)])
+--- solution
+def num_decodings(s):
+    @cache
+    def ways(i):
+        if i == len(s):
+            return 1
+        if s[i] == "0":
+            return 0
+        total = ways(i + 1)
+        if i + 1 < len(s) and int(s[i:i + 2]) <= 26:
+            total += ways(i + 2)
+        return total
+    return ways(0)
+--- task
+Write `word_break(s, word_dict)` that returns whether `s` can be split into words from `word_dict` (words may repeat)
+--- check
+cases("word_break", [(("leetcode", ["leet", "code"]), True), (("applepenapple", ["apple", "pen"]), True), (("catsandog", ["cats", "dog", "sand", "and", "cat"]), False), (("a" * 200 + "b", ["a", "aa", "aaa"]), False)])
+--- solution
+def word_break(s, word_dict):
+    words = set(word_dict)
+    @cache
+    def ok(i):
+        if i == len(s):
+            return True
+        return any(s[i:j] in words and ok(j) for j in range(i + 1, len(s) + 1))
+    return ok(0)
+
+=== tabulation
+title: Tabulation (1-D DP)
+part: 6
+--- theory
+Memoization works top-down: start from the big question and recurse. **Tabulation** works bottom-up: fill an array from the smallest subproblems to the largest with a plain loop. You get no recursion limit and no function-call overhead, and you can often shrink the memory to just two variables.
+
+```
+dp = ⟦[0] * (n + 1)⟧              # dp[i] = answer for the first i items
+dp[0], dp[1] = 1, 1               # base cases
+for i in range(2, n + 1):
+    dp[i] = ⟦dp[i - 1] + dp[i - 2]⟧   # same recurrence as the memo version
+return dp[n]
+
+a, b = 1, 1                       # space-optimised: keep only what you need
+for _ in range(n - 1):
+    a, b = b, a + b
+```
+
+| Problem type | Initial `dp` | Update |
+| count ways | `[0] * (n+1)`, `dp[0] = 1` | `+=` |
+| minimum cost | `[float('inf')] * (n+1)`, `dp[0] = 0` | `min(...)` |
+| "longest ... ending at i" | `[1] * n` | `max` over earlier `j` |
+| products with negatives | track `cur_max` *and* `cur_min` | swap on a negative |
+
+Not every 1-D problem needs a table. *Palindromic Substrings* and *Longest Palindromic Substring* are faster with **expand around the center**: for each center (a letter, or the gap between two letters), grow outward while the ends match.
+--- tip
+Write down what `dp[i]` *means* in one sentence before you code. Most DP bugs are really an unclear definition, like an off-by-one between "first i items" and "ending at index i".
+--- exercise
+Fill DP tables with loops this time, with no recursion.
+--- setup
+--- starter
+n = 5
+dp = [0] * (n + 1)
+dp[0] = dp[1] = 1
+for i in range(2, n + 1):
+    dp[i] = dp[i - 1] + dp[i - 2]
+print(dp)
+--- task
+Write `min_cost_climbing(cost)`: you may start on step 0 or 1 and climb 1 or 2 steps, paying `cost[i]` to leave step `i`. Return the minimum cost to reach the top (just past the last step)
+--- check
+cases("min_cost_climbing", [([10, 15, 20], 15), ([1, 100, 1, 1, 1, 100, 1, 1, 100, 1], 6), ([0, 0], 0)])
+--- solution
+def min_cost_climbing(cost):
+    n = len(cost)
+    dp = [0] * (n + 1)
+    for i in range(2, n + 1):
+        dp[i] = min(dp[i - 1] + cost[i - 1], dp[i - 2] + cost[i - 2])
+    return dp[n]
+--- task
+Write `coin_change(coins, amount)`: the fewest coins that make `amount`, or `-1`
+--- check
+cases("coin_change", [(([1, 2, 5], 11), 3), (([2], 3), -1), (([1], 0), 0), (([186, 419, 83, 408], 6249), 20)])
+--- solution
+def coin_change(coins, amount):
+    dp = [0] + [float('inf')] * amount
+    for a in range(1, amount + 1):
+        for c in coins:
+            if c <= a:
+                dp[a] = min(dp[a], dp[a - c] + 1)
+    return dp[amount] if dp[amount] != float('inf') else -1
+--- task
+Write `max_product(nums)`: the largest product of a contiguous subarray. Track both the max and min product ending here
+--- check
+cases("max_product", [([2, 3, -2, 4], 6), ([-2, 0, -1], 0), ([-2, 3, -4], 24), ([-2], -2)])
+--- solution
+def max_product(nums):
+    best = cur_max = cur_min = nums[0]
+    for x in nums[1:]:
+        if x < 0:
+            cur_max, cur_min = cur_min, cur_max
+        cur_max = max(x, cur_max * x)
+        cur_min = min(x, cur_min * x)
+        best = max(best, cur_max)
+    return best
+--- task
+Write `length_of_lis(nums)`: the length of the longest strictly increasing subsequence, with `dp[i]` = the longest one ending at `i`
+--- check
+cases("length_of_lis", [([10, 9, 2, 5, 3, 7, 101, 18], 4), ([0, 1, 0, 3, 2, 3], 4), ([7, 7, 7], 1), ([5], 1)])
+--- solution
+def length_of_lis(nums):
+    dp = [1] * len(nums)
+    for i in range(len(nums)):
+        for j in range(i):
+            if nums[j] < nums[i]:
+                dp[i] = max(dp[i], dp[j] + 1)
+    return max(dp)
+--- task
+Write `count_palindromes(s)`: how many substrings of `s` are palindromes. Expand around every center
+--- check
+cases("count_palindromes", [("abc", 3), ("aaa", 6), ("abba", 6), ("a", 1)])
+--- solution
+def count_palindromes(s):
+    total = 0
+    for center in range(2 * len(s) - 1):
+        l, r = center // 2, center // 2 + center % 2
+        while l >= 0 and r < len(s) and s[l] == s[r]:
+            total += 1
+            l, r = l - 1, r + 1
+    return total
+
+=== dp-2d
+title: 2-D DP
+part: 6
+--- theory
+When the answer depends on **two** changing things, like a position in each of two strings or a row and a column, the table becomes a grid. Everything from the Grids lesson applies, especially building rows with a comprehension.
+
+```
+m, n = len(a), len(b)
+dp = ⟦[[0] * (n + 1) for _ in range(m + 1)]⟧   # extra row/col for "empty prefix"
+for i in range(1, m + 1):
+    for j in range(1, n + 1):
+        if a[i - 1] == b[j - 1]:
+            dp[i][j] = ⟦dp[i - 1][j - 1] + 1⟧         # use both characters
+        else:
+            dp[i][j] = ⟦max(dp[i - 1][j], dp[i][j - 1])⟧  # drop one
+return dp[m][n]
+```
+
+That's *Longest Common Subsequence*, the template for the whole family: Edit Distance, Distinct Subsequences, Interleaving String and Regular Expression Matching. The `+ 1` padding means `dp[i][j]` describes the first `i` and `j` characters, so row 0 and column 0 are the "empty string" base cases.
+
+| Problem | `dp[i][j]` means |
+| unique paths | ways to reach cell `(i, j)` |
+| LCS | LCS of `a[:i]` and `b[:j]` |
+| edit distance | edits to turn `a[:i]` into `b[:j]` |
+| coin change II | ways to make `j` using the first `i` coin types |
+
+Two-dimensional `@cache` with `def dp(i, j)` is equally valid. Pick whichever lets you write the recurrence most clearly.
+--- tip
+Many 2-D DPs only look at the previous row, so you can keep one 1-D row and overwrite it. *Coin Change II* collapses to `dp[a] += dp[a - coin]`, looping over coins on the **outside** so each combination is counted once.
+--- exercise
+Build 2-D tables (or use `@cache` with two arguments, since `cache` is imported).
+--- setup
+from functools import cache
+--- starter
+rows, cols = 3, 4
+dp = [[0] * cols for _ in range(rows)]
+print(dp)
+--- task
+Write `unique_paths(m, n)`: the number of paths from the top-left to the bottom-right of an `m × n` grid, moving only right or down
+--- check
+cases("unique_paths", [((3, 7), 28), ((3, 2), 3), ((1, 1), 1), ((10, 10), 48620)])
+--- solution
+def unique_paths(m, n):
+    dp = [[1] * n for _ in range(m)]
+    for i in range(1, m):
+        for j in range(1, n):
+            dp[i][j] = dp[i - 1][j] + dp[i][j - 1]
+    return dp[m - 1][n - 1]
+--- task
+Write `lcs(text1, text2)`: the length of the longest common subsequence
+--- check
+cases("lcs", [(("abcde", "ace"), 3), (("abc", "abc"), 3), (("abc", "def"), 0), (("", "a"), 0)])
+--- solution
+def lcs(text1, text2):
+    m, n = len(text1), len(text2)
+    dp = [[0] * (n + 1) for _ in range(m + 1)]
+    for i in range(1, m + 1):
+        for j in range(1, n + 1):
+            if text1[i - 1] == text2[j - 1]:
+                dp[i][j] = dp[i - 1][j - 1] + 1
+            else:
+                dp[i][j] = max(dp[i - 1][j], dp[i][j - 1])
+    return dp[m][n]
+--- task
+Write `edit_distance(word1, word2)`: the fewest inserts, deletes or replacements that turn `word1` into `word2`
+--- check
+cases("edit_distance", [(("horse", "ros"), 3), (("intention", "execution"), 5), (("", "abc"), 3), (("same", "same"), 0)])
+--- solution
+def edit_distance(word1, word2):
+    m, n = len(word1), len(word2)
+    dp = [[0] * (n + 1) for _ in range(m + 1)]
+    for i in range(m + 1):
+        dp[i][0] = i
+    for j in range(n + 1):
+        dp[0][j] = j
+    for i in range(1, m + 1):
+        for j in range(1, n + 1):
+            if word1[i - 1] == word2[j - 1]:
+                dp[i][j] = dp[i - 1][j - 1]
+            else:
+                dp[i][j] = 1 + min(dp[i - 1][j], dp[i][j - 1], dp[i - 1][j - 1])
+    return dp[m][n]
+--- task
+Write `change(amount, coins)`: the number of *combinations* of coins (unlimited supply) that make `amount`
+--- check
+cases("change", [((5, [1, 2, 5]), 4), ((3, [2]), 0), ((10, [10]), 1), ((0, [7]), 1)])
+--- solution
+def change(amount, coins):
+    dp = [1] + [0] * amount
+    for c in coins:
+        for a in range(c, amount + 1):
+            dp[a] += dp[a - c]
+    return dp[amount]
+--- task
+Write `is_interleave(s1, s2, s3)`: whether `s3` can be formed by interleaving `s1` and `s2` while keeping each one's letter order
+--- check
+cases("is_interleave", [(("aabcc", "dbbca", "aadbbcbcac"), True), (("aabcc", "dbbca", "aadbbbaccc"), False), (("", "", ""), True), (("a", "", "ab"), False)])
+--- solution
+def is_interleave(s1, s2, s3):
+    if len(s1) + len(s2) != len(s3):
+        return False
+    @cache
+    def go(i, j):
+        if i == len(s1) and j == len(s2):
+            return True
+        k = i + j
+        return (i < len(s1) and s1[i] == s3[k] and go(i + 1, j)) or (j < len(s2) and s2[j] == s3[k] and go(i, j + 1))
+    return go(0, 0)
+
+=== greedy-intervals
+title: Greedy & intervals
+part: 6
+--- theory
+A **greedy** algorithm makes the locally best choice at every step and never looks back. When it works, it's the simplest O(n) solution there is. The Python is mostly a single pass with a couple of running variables:
+
+```
+cur = best = nums[0]                  # Kadane's maximum subarray
+for x in nums[1:]:
+    cur = ⟦max(x, cur + x)⟧             # extend the run, or start fresh
+    best = max(best, cur)
+```
+
+**Interval** problems are greedy problems that start with the sorting lesson. Sort by start (or end), then sweep from left to right, comparing each interval with the last one you kept:
+
+```
+intervals.sort(key=lambda iv: iv[0])
+merged = [intervals[0]]
+for start, end in intervals[1:]:
+    if ⟦start <= merged[-1][1]⟧:          # overlaps the last one
+        merged[-1][1] = max(merged[-1][1], end)
+    else:
+        merged.append([start, end])
+```
+
+| Question | Greedy move |
+| merge overlaps | sort by start, extend `merged[-1]` |
+| fewest removals to avoid overlap | sort by **end**, keep the earliest-ending |
+| meeting rooms needed | sort starts and ends separately, sweep with two pointers (or a heap of end times) |
+| can you reach the end? | track the farthest index reachable so far |
+--- tip
+Two intervals `[a, b]` and `[c, d]` overlap exactly when `a < d and c < b`. Whether touching endpoints count as overlapping (`<` vs `<=`) changes from problem to problem, so read the examples carefully.
+--- exercise
+Single-pass greedy loops and interval sweeps. `heapq` is imported.
+--- setup
+import heapq
+--- starter
+intervals = [[1, 3], [2, 6], [8, 10]]
+intervals.sort(key=lambda iv: iv[0])
+print(intervals)
+--- task
+Write `max_subarray(nums)`: the largest sum of any non-empty contiguous subarray (Kadane)
+--- check
+cases("max_subarray", [([-2, 1, -3, 4, -1, 2, 1, -5, 4], 6), ([1], 1), ([5, 4, -1, 7, 8], 23), ([-3, -1, -2], -1)])
+--- solution
+def max_subarray(nums):
+    cur = best = nums[0]
+    for x in nums[1:]:
+        cur = max(x, cur + x)
+        best = max(best, cur)
+    return best
+--- task
+Write `can_jump(nums)`: each `nums[i]` is your maximum jump from index `i`. Can you reach the last index?
+--- check
+cases("can_jump", [([2, 3, 1, 1, 4], True), ([3, 2, 1, 0, 4], False), ([0], True), ([1, 0, 1], False)])
+--- solution
+def can_jump(nums):
+    reach = 0
+    for i, x in enumerate(nums):
+        if i > reach:
+            return False
+        reach = max(reach, i + x)
+    return True
+--- task
+Write `merge(intervals)` that merges all overlapping intervals (touching ones like `[1, 4]` and `[4, 5]` merge too)
+--- check
+cases("merge", [([[1, 3], [2, 6], [8, 10], [15, 18]], [[1, 6], [8, 10], [15, 18]]), ([[1, 4], [4, 5]], [[1, 5]]), ([[1, 4], [0, 4]], [[0, 4]]), ([[1, 4], [2, 3]], [[1, 4]])])
+--- solution
+def merge(intervals):
+    intervals = sorted(intervals, key=lambda iv: iv[0])
+    merged = [intervals[0][:]]
+    for start, end in intervals[1:]:
+        if start <= merged[-1][1]:
+            merged[-1][1] = max(merged[-1][1], end)
+        else:
+            merged.append([start, end])
+    return merged
+--- task
+Write `erase_overlap(intervals)`: the fewest intervals to remove so that the rest don't overlap (touching is fine)
+--- check
+cases("erase_overlap", [([[1, 2], [2, 3], [3, 4], [1, 3]], 1), ([[1, 2], [1, 2], [1, 2]], 2), ([[1, 2], [2, 3]], 0), ([[1, 100], [11, 22], [1, 11], [2, 12]], 2)])
+--- solution
+def erase_overlap(intervals):
+    removed, end = 0, float('-inf')
+    for s, e in sorted(intervals, key=lambda iv: iv[1]):
+        if s >= end:
+            end = e
+        else:
+            removed += 1
+    return removed
+--- task
+Write `min_meeting_rooms(intervals)`: the fewest rooms needed so that no two meetings in the same room overlap (a meeting ending at 10 frees its room for one starting at 10)
+--- check
+cases("min_meeting_rooms", [([[0, 30], [5, 10], [15, 20]], 2), ([[7, 10], [2, 4]], 1), ([[1, 5], [5, 10]], 1), ([[1, 10], [2, 9], [3, 8]], 3), ([], 0)])
+--- solution
+def min_meeting_rooms(intervals):
+    ends = []
+    for s, e in sorted(intervals):
+        if ends and ends[0] <= s:
+            heapq.heappop(ends)
+        heapq.heappush(ends, e)
+    return len(ends)
+
+=== bits
+title: Bit manipulation
+part: 6
+--- theory
+Every integer is a row of bits, and Python lets you work on them directly. A handful of operators and three classic tricks cover the whole NeetCode *Bit Manipulation* section.
+
+| Operator | Meaning | Example |
+| `a & b` | AND, 1 where both are 1 | `6 & 3 == 2` |
+| `a | b` | OR, 1 where either is 1 | `6 | 3 == 7` |
+| `a ^ b` | XOR, 1 where they differ | `6 ^ 3 == 5` |
+| `~a` | NOT, flips every bit | `~5 == -6` |
+| `a << k`, `a >> k` | shift left / right (×2ᵏ, //2ᵏ) | `1 << 4 == 16` |
+
+```
+x ^ x == 0,  x ^ 0 == x       # so XOR-ing everything cancels pairs
+n ⟦& 1⟧                         # the lowest bit: is n odd?
+n ⟦& (n - 1)⟧                   # n with its lowest set bit removed
+bin(n).count("1")             # quick popcount (also n.bit_count())
+```
+
+The one Python-specific snag: Python ints have **unlimited size**, so there's no 32-bit overflow and negative numbers have "infinite" leading 1s. To mimic 32-bit behaviour, mask with `0xFFFFFFFF`, and convert back to a negative number when the sign bit (`0x80000000`) is set.
+--- tip
+`1 << i` is the bit at position `i`. `(n >> i) & 1` reads bit `i`, and `res |= 1 << i` sets it. Those three expressions are all you need for *Reverse Bits*.
+--- exercise
+Solve each one with bit operators.
+--- setup
+MASK = 0xFFFFFFFF
+--- starter
+for n in (5, 6, 7):
+    print(n, bin(n), n & 1)
+--- task
+Write `single_number(nums)`: every value appears twice except one. Find it with XOR in O(1) extra space
+--- check
+cases("single_number", [([2, 2, 1], 1), ([4, 1, 2, 1, 2], 4), ([7], 7)])
+assert "^" in _src, "XOR everything together with `^`."
+--- solution
+def single_number(nums):
+    res = 0
+    for x in nums:
+        res ^= x
+    return res
+--- task
+Write `hamming_weight(n)`: the number of `1` bits in `n`, without `bin()` or `bit_count()`
+--- check
+cases("hamming_weight", [(11, 3), (128, 1), (2147483645, 30), (0, 0)])
+assert "bin(" not in _src and "bit_count" not in _src, "Use `n & (n - 1)` or shifting instead of `bin`."
+--- solution
+def hamming_weight(n):
+    count = 0
+    while n:
+        n &= n - 1
+        count += 1
+    return count
+--- task
+Write `count_bits(n)` that returns a list where entry `i` is the number of `1` bits in `i`, for `0..n`, using `ans[i >> 1] + (i & 1)`
+--- check
+cases("count_bits", [(2, [0, 1, 1]), (5, [0, 1, 1, 2, 1, 2]), (0, [0])])
+--- solution
+def count_bits(n):
+    ans = [0] * (n + 1)
+    for i in range(1, n + 1):
+        ans[i] = ans[i >> 1] + (i & 1)
+    return ans
+--- task
+Write `missing_number(nums)`: `nums` holds `n` distinct numbers from `0..n` with one missing. Find it with XOR (or a sum formula)
+--- check
+cases("missing_number", [([3, 0, 1], 2), ([0, 1], 2), ([9, 6, 4, 2, 3, 5, 7, 0, 1], 8), ([1], 0)])
+--- solution
+def missing_number(nums):
+    res = len(nums)
+    for i, x in enumerate(nums):
+        res ^= i ^ x
+    return res
+--- task
+Write `reverse_bits(n)` that reverses the bits of a 32-bit unsigned integer
+--- check
+cases("reverse_bits", [(43261596, 964176192), (4294967293, 3221225471), (0, 0), (1, 2147483648)])
+--- solution
+def reverse_bits(n):
+    res = 0
+    for i in range(32):
+        res |= ((n >> i) & 1) << (31 - i)
+    return res
+
+=== big-o
+title: Big-O of Python operations
+part: 6
+--- theory
+This lesson ties everything together. Every NeetCode solution is a combination of the operations you've practised, and its running time is just the sum of their costs. Two solutions can look almost identical, one with `pop(0)` and the other with `popleft()`, yet one passes and the other times out. Here is the cheat sheet the whole course has been building:
+
+| Structure | Fast (O(1) or O(log n)) | Slow, watch out (O(n) or worse) |
+| `list` | `a[i]`, `append`, `pop()`, `len` | `x in a`, `pop(0)`, `insert(0, x)`, `a[i:j]` (copy), `remove(x)` |
+| `str` | `s[i]`, `len` | `s += c` in a loop, `s[i:j]`, `s.replace` |
+| `set` / `dict` | `in`, `add`, `get`, `d[k] = v`, `del` | iterating (O(n), fine once) |
+| `deque` | `append`, `appendleft`, `pop`, `popleft` | `q[i]` in the middle |
+| `heapq` | `h[0]` O(1); push / pop O(log n) | `x in h`, removing an arbitrary item |
+| sorting | — | `sorted` / `.sort()` O(n log n) |
+
+When you read a problem, check the constraints. `n ≤ 10⁴` usually allows O(n²), but `n ≤ 10⁵` or more needs O(n log n) or better. Then scan your loops for the "slow" column. An O(n) operation inside an O(n) loop is O(n²).
+
+```
+for x in nums:
+    if x in ⟦seen_list⟧: ...     # O(n²)   → make it a set: O(n)
+while q:
+    x = q⟦.pop(0)⟧                # O(n²)   → deque.popleft(): O(n)
+for w in words:
+    s ⟦+=⟧ w                      # up to O(n²) → "".join(words): O(n)
+```
+
+Python itself is slow, roughly 10–50 million simple operations per second. So constant factors matter more than in C++. Built-ins like `sum`, `sorted`, `Counter` and `"".join` run in C and beat hand-written loops.
+--- tip
+Recursion has a cost too: about 1000 levels by default, plus function-call overhead. If a DFS could go 10⁵ deep (a long linked list, a skewed tree, a big grid), use an explicit stack or raise the recursion limit.
+--- exercise
+The starter code works but is too slow. Fix each function without changing what it returns. Some checks use big inputs, so code that's still slow will be stopped.
+--- setup
+from collections import deque
+--- starter
+costs = {
+    "list.append(x)": "?",
+    "list.pop(0)": "?",
+    "x in my_set": "?",
+    "x in my_list": "?",
+    "heapq.heappush(h, x)": "?",
+    "sorted(nums)": "?",
+}
+
+def has_dup(nums):
+    for i in range(len(nums)):
+        if nums[i] in nums[i + 1:]:
+            return True
+    return False
+
+def drain(items):
+    q = list(items)
+    order = []
+    while q:
+        x = q.pop(0)
+        order.append(x)
+        if x % 3 == 0 and x > 0:
+            q.append(x // 3)
+    return order
+
+def shout(words):
+    s = ""
+    for w in words:
+        s += w.upper() + " "
+    return s.strip()
+
+def two_sum_fast(nums, target):
+    for i in range(len(nums)):
+        for j in range(i + 1, len(nums)):
+            if nums[i] + nums[j] == target:
+                return [i, j]
+--- task
+Fill in the `costs` dict with each operation's Big-O, as strings like `"O(1)"`, `"O(n)"`, `"O(log n)"` or `"O(n log n)"`
+--- check
+need("costs")
+want = {"list.append(x)": "o(1)", "list.pop(0)": "o(n)", "x in my_set": "o(1)", "x in my_list": "o(n)", "heapq.heappush(h, x)": "o(logn)", "sorted(nums)": "o(nlogn)"}
+for op, w in want.items():
+    got = str(costs.get(op, "")).replace(" ", "").lower()
+    assert got == w, f'costs["{op}"] isn\'t right yet. Check the table above.'
+--- solution
+costs = {
+    "list.append(x)": "O(1)",
+    "list.pop(0)": "O(n)",
+    "x in my_set": "O(1)",
+    "x in my_list": "O(n)",
+    "heapq.heappush(h, x)": "O(log n)",
+    "sorted(nums)": "O(n log n)",
+}
+--- task
+Rewrite `has_dup(nums)` to run in O(n) with a set
+--- check
+assert "set(" in _src, "Use a set to remember what you've seen."
+cases("has_dup", [([1, 2, 3, 1], True), ([1, 2, 3], False), ([], False), (list(range(200000)), False), (list(range(200000)) + [5], True)])
+--- solution
+def has_dup(nums):
+    seen = set()
+    for x in nums:
+        if x in seen:
+            return True
+        seen.add(x)
+    return False
+--- task
+Rewrite `drain(items)` to use a `deque` and `popleft()` instead of `pop(0)`
+--- check
+import io, tokenize
+code_only = "".join(t.string for t in tokenize.generate_tokens(io.StringIO(_src).readline) if t.type != tokenize.STRING)
+assert "pop(0)" not in code_only, "`pop(0)` is still in your code. Use `deque.popleft()`."
+assert "popleft" in _src, "Use `deque.popleft()`."
+def ref(items):
+    q, out = deque(items), []
+    while q:
+        x = q.popleft()
+        out.append(x)
+        if x % 3 == 0 and x > 0:
+            q.append(x // 3)
+    return out
+big = list(range(1, 60001))
+cases("drain", [([9, 2], [9, 2, 3, 1]), ([], []), (big, ref(big))])
+--- solution
+def drain(items):
+    q = deque(items)
+    order = []
+    while q:
+        x = q.popleft()
+        order.append(x)
+        if x % 3 == 0 and x > 0:
+            q.append(x // 3)
+    return order
+--- task
+Rewrite `shout(words)` to build the result with `" ".join(...)` instead of `+=`
+--- check
+assert "join(" in _src, "Build the string with `\" \".join(...)`."
+cases("shout", [(["hi", "there"], "HI THERE"), (["a"], "A"), ([], "")])
+--- solution
+def shout(words):
+    return " ".join(w.upper() for w in words)
+--- task
+Rewrite `two_sum_fast(nums, target)` to run in O(n) with a dict
+--- check
+assert "{" in _src or "dict(" in _src, "Use a dict of value → index."
+cases("two_sum_fast", [(([2, 7, 11, 15], 9), [0, 1]), (([3, 3], 6), [0, 1]), ((list(range(100000)), 199997), [99998, 99999])])
+--- solution
+def two_sum_fast(nums, target):
+    seen = {}
+    for i, x in enumerate(nums):
+        if target - x in seen:
+            return [seen[target - x], i]
+        seen[x] = i
+
+=== end
+title: To NeetCode and beyond!
+kind: end
+part: 7
+--- theory
+**You've finished PythonBOLT!** You've gone from `a, b = b, a` to Dijkstra, tries and 2-D DP. Along the way you wrote real solutions to dozens of NeetCode problems in miniature.
+
+We've only brushed the surface of what Python can do, but you now have every piece of the language that the NeetCode 150 needs. From here, the challenge is *algorithmic*: recognising which pattern a problem wants. The roadmap below lists all 150 problems next to the lesson that unlocks each one, so you can always jump back to refresh the Python behind it.
+
+### Where to go next
+
+- Work through the **NeetCode 150** in roadmap order, and tick problems off as you solve them.
+- Use your tracker's spaced-repetition columns (3, 7, 14 and 30 days). Re-solving from a blank editor is what turns recognition into recall.
+- When a solution feels clumsy, revisit the matching lesson. The Python is rarely the hard part once these idioms are automatic.
+- Read the official docs for [collections](https://docs.python.org/3/library/collections.html), [heapq](https://docs.python.org/3/library/heapq.html), [bisect](https://docs.python.org/3/library/bisect.html) and [functools](https://docs.python.org/3/library/functools.html). They're short and they're exactly what you've been using.
+- Watch the NeetCode explanation *after* you've tried a problem, then rewrite the solution from memory in idiomatic Python.
+
+Good luck, and have fun!
+--- tip
+Interviewers notice idiomatic Python. `enumerate`, tuple swaps, `defaultdict`, `Counter`, `heapq` and `@cache` make your solution shorter, which leaves more time to talk about the algorithm.
