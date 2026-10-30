@@ -1,0 +1,1126 @@
+=== classes
+title: Classes & design problems
+part: 4
+--- theory
+So far every solution has been a single function. NeetCode also has **design** problems, like *Min Stack*, *LRU Cache* and *Time Based Key-Value Store*. In these you build an object that *remembers state* between method calls. In Python that's a **class**.
+
+```
+class MinStack:
+    def ⟦__init__⟧(self):          # runs when you write MinStack()
+        ⟦self.stack⟧ = []          # attributes live on self
+        self.mins = []
+
+    def push(self, val):
+        self.stack.append(val)
+        self.mins.append(min(val, self.mins[-1] if self.mins else val))
+
+    def getMin(self):
+        return self.mins[-1]
+
+s = MinStack()                 # create an instance
+s.push(3)                      # call a method (self is passed for you)
+```
+
+`self` is the object itself. Anything you store as `self.something` in one method is still there in the next. A design problem is tested by a *sequence* of calls, so think about what state each method needs, and make every method fast.
+
+| Piece | Meaning |
+| `class Name:` | define a new type |
+| `def __init__(self, ...)` | constructor that sets up the starting state |
+| `self.x = ...` | instance attribute, remembered between calls |
+| `obj = Name(...)` | create an instance |
+| `obj.method(...)` | call a method |
+--- tip
+The usual design trick is to pay a little extra on every write so reads are cheap. *Min Stack* stores the running minimum alongside every push, so `getMin` is O(1).
+--- exercise
+`heapq` and `bisect_right` are imported for the later tasks. Each check creates your class and calls its methods in a sequence.
+--- setup
+import heapq
+from bisect import bisect_right
+--- starter
+class Point:
+    def __init__(self, x, y):
+        self.x = x
+        self.y = y
+
+    def dist2(self):
+        return self.x ** 2 + self.y ** 2
+
+p = Point(3, 4)
+print(p.dist2())
+--- task
+Create a class `Tally` whose `__init__` sets `self.total = 0`, with a method `add(x)` that adds `x` to the total and returns the new total
+--- check
+need("Tally")
+t = Tally()
+expect(t.total, 0, "A new Tally's `total`")
+expect(t.add(5), 5, "add(5)")
+expect(t.add(3), 8, "add(3) after add(5)")
+expect(Tally().total, 0, "A second, fresh Tally's `total`")
+--- solution
+class Tally:
+    def __init__(self):
+        self.total = 0
+
+    def add(self, x):
+        self.total += x
+        return self.total
+--- task
+Create `MinStack` with `push(val)`, `pop()`, `top()` and `getMin()`, all in O(1)
+--- check
+need("MinStack")
+s = MinStack()
+for v in (-2, 0, -3):
+    s.push(v)
+expect(s.getMin(), -3, "getMin() after pushing -2, 0, -3")
+s.pop()
+expect(s.top(), 0, "top() after one pop")
+expect(s.getMin(), -2, "getMin() after one pop")
+--- solution
+class MinStack:
+    def __init__(self):
+        self.stack = []
+        self.mins = []
+
+    def push(self, val):
+        self.stack.append(val)
+        self.mins.append(min(val, self.mins[-1] if self.mins else val))
+
+    def pop(self):
+        self.stack.pop()
+        self.mins.pop()
+
+    def top(self):
+        return self.stack[-1]
+
+    def getMin(self):
+        return self.mins[-1]
+--- task
+Create `TimeMap` with `set(key, value, timestamp)` and `get(key, timestamp)`, which returns the value with the largest timestamp ≤ the one given, or `""`. Timestamps for a key always increase, so use binary search
+--- check
+need("TimeMap")
+tm = TimeMap()
+tm.set("foo", "bar", 1)
+expect(tm.get("foo", 1), "bar", 'get("foo", 1)')
+expect(tm.get("foo", 3), "bar", 'get("foo", 3)')
+tm.set("foo", "bar2", 4)
+expect(tm.get("foo", 4), "bar2", 'get("foo", 4)')
+expect(tm.get("foo", 5), "bar2", 'get("foo", 5)')
+expect(tm.get("foo", 0), "", 'get("foo", 0)')
+expect(tm.get("nope", 9), "", 'get("nope", 9)')
+--- solution
+class TimeMap:
+    def __init__(self):
+        self.store = {}
+
+    def set(self, key, value, timestamp):
+        self.store.setdefault(key, []).append((timestamp, value))
+
+    def get(self, key, timestamp):
+        pairs = self.store.get(key, [])
+        i = bisect_right(pairs, (timestamp, chr(0x10FFFF)))
+        return pairs[i - 1][1] if i else ""
+--- task
+Create `KthLargest(k, nums)` with a method `add(val)` that returns the k-th largest value seen so far (keep a min-heap of size k)
+--- check
+need("KthLargest")
+kl = KthLargest(3, [4, 5, 8, 2])
+for val, want in [(3, 4), (5, 5), (10, 5), (9, 8), (4, 8)]:
+    expect(kl.add(val), want, f"add({val})")
+--- solution
+class KthLargest:
+    def __init__(self, k, nums):
+        self.k = k
+        self.h = []
+        for x in nums:
+            self.add(x)
+
+    def add(self, val):
+        heapq.heappush(self.h, val)
+        if len(self.h) > self.k:
+            heapq.heappop(self.h)
+        return self.h[0]
+--- task
+Create `MedianFinder` with `addNum(num)` and `findMedian()`, using two heaps (a max-heap for the low half, a min-heap for the high half)
+--- check
+need("MedianFinder")
+mf = MedianFinder()
+mf.addNum(1)
+mf.addNum(2)
+expect(mf.findMedian(), 1.5, "findMedian() after adding 1, 2")
+mf.addNum(3)
+expect(mf.findMedian(), 2, "findMedian() after adding 1, 2, 3")
+mf2 = MedianFinder()
+for x in [5, 15, 1, 3]:
+    mf2.addNum(x)
+expect(mf2.findMedian(), 4, "findMedian() after adding 5, 15, 1, 3")
+--- solution
+class MedianFinder:
+    def __init__(self):
+        self.lo = []  # max-heap (negated)
+        self.hi = []  # min-heap
+
+    def addNum(self, num):
+        heapq.heappush(self.lo, -num)
+        heapq.heappush(self.hi, -heapq.heappop(self.lo))
+        if len(self.hi) > len(self.lo):
+            heapq.heappush(self.lo, -heapq.heappop(self.hi))
+
+    def findMedian(self):
+        if len(self.lo) > len(self.hi):
+            return -self.lo[0]
+        return (-self.lo[0] + self.hi[0]) / 2
+
+=== linked-lists
+title: Linked lists
+part: 4
+--- theory
+Now that you can write classes, you can build the structure behind a whole NeetCode category. A **linked list** is a chain of small node objects, where each node holds a value and a pointer to the `next` one. The last node points to `None`. There's no indexing: to reach the 5th node you walk there.
+
+```
+class ListNode:
+    def __init__(self, val=0, next=None):
+        self.val = val
+        self.next = next
+
+cur = head
+⟦while cur:⟧              # walk until you fall off the end
+    print(cur.val)
+    ⟦cur = cur.next⟧
+```
+
+Linked list problems are about **re-pointing** `next` without losing track of the rest of the chain. Three idioms cover almost all of them:
+
+| Idiom | When |
+| **dummy node** `dummy = ListNode(); tail = dummy` | building a new list; return `dummy.next` |
+| **prev / cur / nxt** | reversing: save `nxt = cur.next` before you overwrite it |
+| **slow / fast** | `slow` moves 1, `fast` moves 2: middle of list, cycle detection |
+
+Drawing boxes and arrows on paper is genuinely the best way to debug these.
+--- tip
+In `prev, cur.next, cur = cur, prev, cur.next` the right side is evaluated first, but the targets are assigned left to right. With attributes, the order matters. If in doubt, use a temporary `nxt` variable and three plain lines.
+--- exercise
+`ListNode`, `build(values)` (list → linked list) and `to_list(head)` (linked list → list) are defined for you. `head` is the list `1 → 2 → 3 → 4 → 5`.
+--- setup
+class ListNode:
+    def __init__(self, val=0, next=None):
+        self.val = val
+        self.next = next
+
+    def __repr__(self):
+        vals, cur = [], self
+        while cur and len(vals) < 20:
+            vals.append(cur.val)
+            cur = cur.next
+        return f"list{vals}" + ("..." if cur else "")
+
+def build(values):
+    dummy = tail = ListNode()
+    for v in values:
+        tail.next = ListNode(v)
+        tail = tail.next
+    return dummy.next
+
+def to_list(head):
+    out = []
+    while head:
+        out.append(head.val)
+        head = head.next
+    return out
+
+head = build([1, 2, 3, 4, 5])
+--- starter
+print(head.val, head.next.val)
+print(to_list(head))
+--- task
+Walk the list from `head` yourself (don't call `to_list`) and store the sum of its values in `total`
+--- check
+need("total")
+expect(total, 15, "`total`")
+assert "to_list(" not in _src, "Walk the nodes with `cur = cur.next` instead of calling `to_list`."
+--- solution
+total = 0
+cur = head
+while cur:
+    total += cur.val
+    cur = cur.next
+--- task
+Write `reverse(head)` that reverses a linked list and returns the new head
+--- check
+need("reverse")
+for vals in ([1, 2, 3], [1], []):
+    got = call(reverse, (build(vals),), "reverse")
+    expect(to_list(got), vals[::-1], f"reverse(list{vals})")
+--- solution
+def reverse(head):
+    prev, cur = None, head
+    while cur:
+        nxt = cur.next
+        cur.next = prev
+        prev = cur
+        cur = nxt
+    return prev
+--- task
+Write `merge(l1, l2)` that merges two sorted linked lists into one sorted list, using a dummy node
+--- check
+need("merge")
+for a, b in (([1, 2, 4], [1, 3, 4]), ([], []), ([], [0]), ([5], [1, 2])):
+    got = call(merge, (build(a), build(b)), "merge")
+    expect(to_list(got), sorted(a + b), f"merge(list{a}, list{b})")
+--- solution
+def merge(l1, l2):
+    dummy = tail = ListNode()
+    while l1 and l2:
+        if l1.val <= l2.val:
+            tail.next, l1 = l1, l1.next
+        else:
+            tail.next, l2 = l2, l2.next
+        tail = tail.next
+    tail.next = l1 or l2
+    return dummy.next
+--- task
+Write `has_cycle(head)` that returns whether the list loops back on itself, using slow and fast pointers
+--- check
+need("has_cycle")
+c = build([3, 2, 0, -4])
+c.next.next.next.next = c.next
+expect(call(has_cycle, (c,), "has_cycle"), True, "has_cycle on 3 → 2 → 0 → -4 → (back to 2)")
+expect(call(has_cycle, (build([1, 2]),), "has_cycle"), False, "has_cycle(list[1, 2])")
+expect(call(has_cycle, (None,), "has_cycle"), False, "has_cycle(None)")
+--- solution
+def has_cycle(head):
+    slow = fast = head
+    while fast and fast.next:
+        slow, fast = slow.next, fast.next.next
+        if slow is fast:
+            return True
+    return False
+--- task
+Write `remove_nth_from_end(head, n)` that removes the n-th node from the end and returns the head. Try a dummy node plus a pointer that starts `n` steps ahead
+--- check
+need("remove_nth_from_end")
+for vals, n, want in (([1, 2, 3, 4, 5], 2, [1, 2, 3, 5]), ([1], 1, []), ([1, 2], 1, [1]), ([1, 2], 2, [2])):
+    got = call(remove_nth_from_end, (build(vals), n), "remove_nth_from_end")
+    expect(to_list(got), want, f"remove_nth_from_end(list{vals}, {n})")
+--- solution
+def remove_nth_from_end(head, n):
+    dummy = ListNode(0, head)
+    fast = slow = dummy
+    for _ in range(n):
+        fast = fast.next
+    while fast.next:
+        fast, slow = fast.next, slow.next
+    slow.next = slow.next.next
+    return dummy.next
+
+=== recursion
+title: Recursion
+part: 4
+--- theory
+Trees, backtracking, divide-and-conquer and memoized DP all rest on one idea: a function that **calls itself** on a smaller version of the problem. Every recursive function has two parts:
+
+```
+def total(nums, i=0):
+    ⟦if i == len(nums):⟧          # 1. base case: smallest input, answered directly
+        return 0
+    return nums[i] + ⟦total(nums, i + 1)⟧   # 2. recursive case: shrink, then combine
+```
+
+The mental trick is to **trust the recursion**. Assume `total(nums, i + 1)` already returns the right answer for the rest of the list, and only think about how to combine it with the current item. Each call waits on a **call stack** until the one below it returns.
+
+| Concept | Python detail |
+| base case | must be reachable, or you get `RecursionError` |
+| recursion limit | about 1000 calls deep by default |
+| raise the limit | `import sys; sys.setrecursionlimit(10**5)` |
+| pass an index | recurse on `i + 1`, not `nums[1:]` (slicing copies, O(n)) |
+| halve the problem | `pow(x, n)` = `pow(x, n // 2)` squared, so O(log n) deep |
+--- tip
+If each call shrinks the input by 1, the depth is n. If it *halves* the input, the depth is log n. That's the whole difference between *Pow(x, n)* hitting the recursion limit and finishing instantly.
+--- exercise
+Write each function recursively, so it calls itself.
+--- setup
+import sys
+--- starter
+def countdown(n):
+    if n == 0:
+        return [0]
+    return [n] + countdown(n - 1)
+
+print(countdown(3))
+--- task
+Write `factorial(n)` recursively (`factorial(0)` is `1`)
+--- check
+cases("factorial", [(0, 1), (1, 1), (5, 120), (10, 3628800)])
+assert _src.count("factorial(") >= 2, "`factorial` should call itself."
+--- solution
+def factorial(n):
+    if n == 0:
+        return 1
+    return n * factorial(n - 1)
+--- task
+Write `sum_list(nums, i=0)` that returns the sum of `nums[i:]` recursively, by passing an index (no loops, no `sum()`)
+--- check
+cases("sum_list", [([1, 2, 3], 6), ([], 0), ([5, -5, 10], 10)])
+assert _src.count("sum_list(") >= 2, "`sum_list` should call itself."
+--- solution
+def sum_list(nums, i=0):
+    if i == len(nums):
+        return 0
+    return nums[i] + sum_list(nums, i + 1)
+--- task
+Write `flatten(nested)` that turns an arbitrarily nested list into a flat list. `isinstance(x, list)` tells you whether to recurse
+--- check
+cases("flatten", [([1, [2, [3, 4]], 5], [1, 2, 3, 4, 5]), ([], []), ([[[]]], []), ([[1], 2, [[3]]], [1, 2, 3])])
+--- solution
+def flatten(nested):
+    out = []
+    for x in nested:
+        if isinstance(x, list):
+            out.extend(flatten(x))
+        else:
+            out.append(x)
+    return out
+--- task
+Write `my_pow(x, n)` that computes `x` to the power `n` in O(log n) by halving `n`. Handle negative `n` too, and don't use `**` or `pow`
+--- check
+cases("my_pow", [((2.0, 10), 1024.0), ((2.1, 3), 9.261), ((2.0, -2), 0.25), ((1.0, 2147483647), 1.0), ((5.0, 0), 1.0)], tol=1e-6)
+assert "**" not in _src and "pow(" not in _src.replace("my_pow(", ""), "Build it from multiplication and recursion."
+--- solution
+def my_pow(x, n):
+    if n < 0:
+        return 1 / my_pow(x, -n)
+    if n == 0:
+        return 1.0
+    half = my_pow(x, n // 2)
+    return half * half * (x if n % 2 else 1)
+
+=== tree-dfs
+title: Binary trees: DFS
+part: 4
+--- theory
+Trees are where recursion pays off. A binary tree node has a value and two children, `left` and `right`, either of which may be `None`. Almost every tree problem is solved with one **depth-first search** template: handle the empty tree, recurse on both children, and combine the results.
+
+```
+def dfs(node):
+    ⟦if not node:⟧
+        return 0                    # answer for the empty tree
+    left = ⟦dfs(node.left)⟧
+    right = ⟦dfs(node.right)⟧
+    return 1 + max(left, right)     # combine (here: height)
+```
+
+Information can flow **up** (return values, like height or "is balanced") or **down** (parameters, like the max seen on the path so far, or the valid `(low, high)` range for a BST). When the answer isn't what the recursion returns, as in *Diameter* or *Max Path Sum*, keep a separate best-so-far and update it from inside:
+
+```
+best = 0
+def dfs(node):
+    ⟦nonlocal best⟧                  # needed to REASSIGN an outer variable
+    ...
+    best = max(best, left + right)
+```
+
+| Order | Visit | Use |
+| preorder | node, left, right | copy / serialize a tree |
+| inorder | left, node, right | a BST in sorted order |
+| postorder | left, right, node | needs children's answers first |
+--- tip
+`nonlocal` is only needed to *reassign* a variable. Mutating a container, like `res.append(x)` or `best[0] = ...`, works without it. LeetCode solutions often use `self.best` for the same reason.
+--- exercise
+`TreeNode`, `build_tree(values)` (LeetCode-style level order, `None` for gaps) and `tree_to_list(root)` are defined for you.
+--- setup
+class TreeNode:
+    def __init__(self, val=0, left=None, right=None):
+        self.val = val
+        self.left = left
+        self.right = right
+
+    def __repr__(self):
+        return f"tree{tree_to_list(self)}"
+
+def build_tree(values):
+    if not values or values[0] is None:
+        return None
+    root = TreeNode(values[0])
+    queue, i = [root], 1
+    for node in queue:
+        if i < len(values) and values[i] is not None:
+            node.left = TreeNode(values[i])
+            queue.append(node.left)
+        i += 1
+        if i < len(values) and values[i] is not None:
+            node.right = TreeNode(values[i])
+            queue.append(node.right)
+        i += 1
+    return root
+
+def tree_to_list(root):
+    out, queue = [], [root]
+    for node in queue:
+        if node:
+            out.append(node.val)
+            queue += [node.left, node.right]
+        else:
+            out.append(None)
+    while out and out[-1] is None:
+        out.pop()
+    return out
+
+root = build_tree([3, 9, 20, None, None, 15, 7])
+--- starter
+print(root.val, root.left.val, root.right.val)
+print(root)
+--- task
+Write `max_depth(root)` that returns the number of nodes on the longest root-to-leaf path
+--- check
+cases("max_depth", [(build_tree([3, 9, 20, None, None, 15, 7]), 3), (build_tree([1, None, 2]), 2), (None, 0)])
+--- solution
+def max_depth(root):
+    if not root:
+        return 0
+    return 1 + max(max_depth(root.left), max_depth(root.right))
+--- task
+Write `invert(root)` that mirrors the tree (swap every left and right) and returns the root
+--- check
+need("invert")
+for vals, want in (([4, 2, 7, 1, 3, 6, 9], [4, 7, 2, 9, 6, 3, 1]), ([2, 1, 3], [2, 3, 1]), ([], [])):
+    got = call(invert, (build_tree(vals),), "invert")
+    expect(tree_to_list(got), want, f"invert(tree{vals})")
+--- solution
+def invert(root):
+    if root:
+        root.left, root.right = invert(root.right), invert(root.left)
+    return root
+--- task
+Write `inorder(root)` that returns the values in in-order (left, node, right)
+--- check
+cases("inorder", [(build_tree([1, None, 2, 3]), [1, 3, 2]), (build_tree([4, 2, 6, 1, 3, 5, 7]), [1, 2, 3, 4, 5, 6, 7]), (None, [])])
+--- solution
+def inorder(root):
+    if not root:
+        return []
+    return inorder(root.left) + [root.val] + inorder(root.right)
+--- task
+Write `diameter(root)`: the number of **edges** on the longest path between any two nodes. Use a `nonlocal` best-so-far
+--- check
+cases("diameter", [(build_tree([1, 2, 3, 4, 5]), 3), (build_tree([1, 2]), 1), (build_tree([1, 2, None, 3, 4, 5, None, None, 6]), 4)])
+--- solution
+def diameter(root):
+    best = 0
+    def height(node):
+        nonlocal best
+        if not node:
+            return 0
+        l, r = height(node.left), height(node.right)
+        best = max(best, l + r)
+        return 1 + max(l, r)
+    height(root)
+    return best
+--- task
+Write `is_valid_bst(root)` by passing the allowed `(low, high)` range down to each node
+--- check
+cases("is_valid_bst", [(build_tree([2, 1, 3]), True), (build_tree([5, 1, 4, None, None, 3, 6]), False), (build_tree([5, 4, 6, None, None, 3, 7]), False), (build_tree([2, 2, 2]), False), (None, True)])
+--- solution
+def is_valid_bst(root, low=float('-inf'), high=float('inf')):
+    if not root:
+        return True
+    if not (low < root.val < high):
+        return False
+    return is_valid_bst(root.left, low, root.val) and is_valid_bst(root.right, root.val, high)
+
+=== tree-bfs
+title: Binary trees: BFS
+part: 4
+--- theory
+DFS dives deep first. Some questions are about **levels** instead: "the values on each level", "what you see from the right side", "the shallowest leaf". For those you use **breadth-first search** with the `deque` from Part 3. The key trick is to snapshot `len(q)` at the start of each level, so you process exactly that many nodes before moving on:
+
+```
+q = deque([root])
+while q:
+    level = []
+    for _ in range(⟦len(q)⟧):      # exactly one level
+        node = q⟦.popleft()⟧
+        level.append(node.val)
+        if node.left:  q.append(node.left)
+        if node.right: q.append(node.right)
+    res.append(level)
+```
+
+| Problem | Tweak to the template |
+| level order | append each `level` list |
+| right side view | keep only `level[-1]` |
+| min depth | return the depth at the first leaf |
+| serialize | write `"N"` for missing children so the shape survives |
+
+BFS reaches nodes in order of distance from the root. That's why it's also the shortest-path tool for unweighted graphs in Part 5.
+--- tip
+Remember to guard the empty tree. `deque([None])` would make your loop call `.left` on `None`. Start with `if not root: return []`.
+--- exercise
+Same tree helpers as last lesson, plus `deque`.
+--- setup
+from collections import deque
+
+class TreeNode:
+    def __init__(self, val=0, left=None, right=None):
+        self.val = val
+        self.left = left
+        self.right = right
+
+    def __repr__(self):
+        return f"tree{tree_to_list(self)}"
+
+def build_tree(values):
+    if not values or values[0] is None:
+        return None
+    root = TreeNode(values[0])
+    queue, i = [root], 1
+    for node in queue:
+        if i < len(values) and values[i] is not None:
+            node.left = TreeNode(values[i])
+            queue.append(node.left)
+        i += 1
+        if i < len(values) and values[i] is not None:
+            node.right = TreeNode(values[i])
+            queue.append(node.right)
+        i += 1
+    return root
+
+def tree_to_list(root):
+    out, queue = [], [root]
+    for node in queue:
+        if node:
+            out.append(node.val)
+            queue += [node.left, node.right]
+        else:
+            out.append(None)
+    while out and out[-1] is None:
+        out.pop()
+    return out
+
+root = build_tree([3, 9, 20, None, None, 15, 7])
+--- starter
+q = deque([root])
+node = q.popleft()
+print(node.val)
+--- task
+Write `level_order(root)` that returns a list of levels, each a list of values from left to right
+--- check
+cases("level_order", [(build_tree([3, 9, 20, None, None, 15, 7]), [[3], [9, 20], [15, 7]]), (build_tree([1]), [[1]]), (None, [])])
+--- solution
+def level_order(root):
+    if not root:
+        return []
+    res, q = [], deque([root])
+    while q:
+        level = []
+        for _ in range(len(q)):
+            node = q.popleft()
+            level.append(node.val)
+            if node.left:
+                q.append(node.left)
+            if node.right:
+                q.append(node.right)
+        res.append(level)
+    return res
+--- task
+Write `right_side(root)` that returns the values visible from the right side, top to bottom
+--- check
+cases("right_side", [(build_tree([1, 2, 3, None, 5, None, 4]), [1, 3, 4]), (build_tree([1, 2, 3, 4]), [1, 3, 4]), (None, [])])
+--- solution
+def right_side(root):
+    return [level[-1] for level in level_order(root)]
+--- task
+Write `min_depth(root)` with BFS, returning as soon as you reach the first leaf (`0` for an empty tree)
+--- check
+cases("min_depth", [(build_tree([3, 9, 20, None, None, 15, 7]), 2), (build_tree([2, None, 3, None, 4]), 3), (None, 0)])
+--- solution
+def min_depth(root):
+    if not root:
+        return 0
+    q, depth = deque([root]), 1
+    while q:
+        for _ in range(len(q)):
+            node = q.popleft()
+            if not node.left and not node.right:
+                return depth
+            if node.left:
+                q.append(node.left)
+            if node.right:
+                q.append(node.right)
+        depth += 1
+--- task
+Write `serialize(root)` (tree → string) and `deserialize(data)` (string → tree) so that a tree survives the round trip
+--- check
+need("serialize", "deserialize")
+for vals in ([1, 2, 3, None, None, 4, 5], [], [1], [-1, None, -2, None, 30]):
+    s = call(serialize, (build_tree(vals),), "serialize")
+    assert isinstance(s, str), "`serialize` should return a string."
+    expect(tree_to_list(call(deserialize, (s,), "deserialize")), vals, f"deserialize(serialize(tree{vals}))")
+--- solution
+def serialize(root):
+    out, q = [], deque([root])
+    while q:
+        node = q.popleft()
+        if node:
+            out.append(str(node.val))
+            q.append(node.left)
+            q.append(node.right)
+        else:
+            out.append("N")
+    return ",".join(out)
+
+def deserialize(data):
+    vals = data.split(",")
+    if vals[0] == "N":
+        return None
+    root = TreeNode(int(vals[0]))
+    q, i = deque([root]), 1
+    while q:
+        node = q.popleft()
+        if vals[i] != "N":
+            node.left = TreeNode(int(vals[i]))
+            q.append(node.left)
+        i += 1
+        if vals[i] != "N":
+            node.right = TreeNode(int(vals[i]))
+            q.append(node.right)
+        i += 1
+    return root
+
+=== backtracking
+title: Backtracking
+part: 4
+--- theory
+Some problems ask for **all** the answers: every subset, every permutation, every combination that hits a target. **Backtracking** builds candidates one choice at a time. It recurses to explore each choice and *undoes* the choice before trying the next one. One shared `path` list grows and shrinks as the search moves around.
+
+```
+res, path = [], []
+def backtrack(i):
+    if i == len(nums):
+        res.append(⟦path[:]⟧)       # snapshot! (see references lesson)
+        return
+    ⟦path.append(nums[i])⟧         # choose
+    backtrack(i + 1)               # explore
+    ⟦path.pop()⟧                   # un-choose
+    backtrack(i + 1)               # explore without it
+backtrack(0)
+```
+
+The inner function can read `res`, `path` and `nums` from the enclosing function, and because it only *mutates* them, it doesn't need `nonlocal`.
+
+| Problem | Choice at each step |
+| subsets | include `nums[i]` or not |
+| permutations | any unused number |
+| combination sum | reuse `nums[i]` (stay at `i`) or move on (`i + 1`) |
+| no duplicate results | sort first, skip `nums[j] == nums[j - 1]` at the same depth |
+| grid word search | mark the cell visited, try 4 directions, unmark |
+--- tip
+**Prune** early. If the running sum already exceeds the target, `return` before recursing. On sorted input you can even `break` out of the loop.
+--- exercise
+Each function should return a list of results. Order doesn't matter.
+--- setup
+--- starter
+def backtrack_demo(nums):
+    res, path = [], []
+    def go(i):
+        if i == len(nums):
+            res.append(path[:])
+            return
+        path.append(nums[i])
+        go(i + 1)
+        path.pop()
+    go(0)
+    return res
+
+print(backtrack_demo([1, 2]))
+--- task
+Write `subsets(nums)` that returns every subset of `nums` (distinct values)
+--- check
+cases("subsets", [([1, 2, 3], [[], [1], [2], [3], [1, 2], [1, 3], [2, 3], [1, 2, 3]]), ([0], [[], [0]])], norm=nested_sorted)
+--- solution
+def subsets(nums):
+    res, path = [], []
+    def go(i):
+        if i == len(nums):
+            res.append(path[:])
+            return
+        path.append(nums[i])
+        go(i + 1)
+        path.pop()
+        go(i + 1)
+    go(0)
+    return res
+--- task
+Write `permutations(nums)` that returns every ordering of `nums` (distinct values)
+--- check
+cases("permutations", [([1, 2, 3], [[1, 2, 3], [1, 3, 2], [2, 1, 3], [2, 3, 1], [3, 1, 2], [3, 2, 1]]), ([0, 1], [[0, 1], [1, 0]]), ([1], [[1]])], norm=sorted)
+--- solution
+def permutations(nums):
+    res, path, used = [], [], set()
+    def go():
+        if len(path) == len(nums):
+            res.append(path[:])
+            return
+        for x in nums:
+            if x not in used:
+                used.add(x)
+                path.append(x)
+                go()
+                path.pop()
+                used.remove(x)
+    go()
+    return res
+--- task
+Write `combination_sum(candidates, target)`: every combination of candidates (each may be reused) that sums to `target`
+--- check
+cases("combination_sum", [(([2, 3, 6, 7], 7), [[2, 2, 3], [7]]), (([2, 3, 5], 8), [[2, 2, 2, 2], [2, 3, 3], [3, 5]]), (([2], 1), [])], norm=nested_sorted)
+--- solution
+def combination_sum(candidates, target):
+    res, path = [], []
+    def go(i, remaining):
+        if remaining == 0:
+            res.append(path[:])
+            return
+        if i == len(candidates) or remaining < 0:
+            return
+        path.append(candidates[i])
+        go(i, remaining - candidates[i])
+        path.pop()
+        go(i + 1, remaining)
+    go(0, target)
+    return res
+--- task
+Write `generate_parentheses(n)` that returns every valid string of `n` pairs of parentheses
+--- check
+cases("generate_parentheses", [(3, ["((()))", "(()())", "(())()", "()(())", "()()()"]), (1, ["()"])], norm=sorted)
+--- solution
+def generate_parentheses(n):
+    res, path = [], []
+    def go(opened, closed):
+        if len(path) == 2 * n:
+            res.append("".join(path))
+            return
+        if opened < n:
+            path.append("(")
+            go(opened + 1, closed)
+            path.pop()
+        if closed < opened:
+            path.append(")")
+            go(opened, closed + 1)
+            path.pop()
+    go(0, 0)
+    return res
+--- task
+Write `exist(board, word)` that returns whether `word` can be traced through adjacent (up/down/left/right) cells without reusing a cell
+--- check
+b = [["A", "B", "C", "E"], ["S", "F", "C", "S"], ["A", "D", "E", "E"]]
+cases("exist", [((b, "ABCCED"), True), ((b, "SEE"), True), ((b, "ABCB"), False), (([["a"]], "a"), True)])
+--- solution
+def exist(board, word):
+    rows, cols = len(board), len(board[0])
+    def go(r, c, i):
+        if i == len(word):
+            return True
+        if not (0 <= r < rows and 0 <= c < cols) or board[r][c] != word[i]:
+            return False
+        board[r][c] = "#"
+        found = any(go(r + dr, c + dc, i + 1) for dr, dc in ((1, 0), (-1, 0), (0, 1), (0, -1)))
+        board[r][c] = word[i]
+        return found
+    return any(go(r, c, 0) for r in range(rows) for c in range(cols))
+
+=== tries
+title: Tries
+part: 4
+--- theory
+A set can tell you whether a whole word exists. It can't tell you whether any word **starts with** `"app"` without scanning everything. A **trie** (prefix tree) can. Each node has a dict of `children`, one per next letter, and a flag marking the end of a word. Words that share a prefix share a path.
+
+```
+class TrieNode:
+    def __init__(self):
+        self.⟦children⟧ = {}     # letter -> TrieNode
+        self.⟦end⟧ = False
+
+def insert(root, word):
+    node = root
+    for ch in word:
+        if ch not in node.children:
+            node.children[ch] = TrieNode()
+        node = node.children[ch]
+    node.end = True
+```
+
+Search walks the same path. If a letter is missing, the word isn't there. `search` also needs `node.end` to be true at the finish, but `startsWith` doesn't. Every operation is O(length of the word), no matter how many words are stored.
+
+| Variation | Idea |
+| wildcard `.` | at a `.`, recurse into *every* child |
+| *Word Search II* | build a trie of the words, then DFS the grid along it |
+| quick version | `node = node.setdefault(ch, {})` with nested dicts |
+--- tip
+`node.children.setdefault(ch, TrieNode())` reads nicely, but it builds a new `TrieNode` on *every* call, even when the key exists. The explicit `if ch not in` version avoids that waste.
+--- exercise
+Build a trie step by step.
+--- setup
+--- starter
+d = {}
+d.setdefault("a", {})
+print(d)
+--- task
+Create `TrieNode` with a `children` dict and an `end` flag that starts `False`
+--- check
+need("TrieNode")
+n = TrieNode()
+expect(n.children, {}, "A new node's `children`")
+expect(n.end, False, "A new node's `end`")
+assert TrieNode().children is not n.children, "Each node needs its own children dict."
+--- solution
+class TrieNode:
+    def __init__(self):
+        self.children = {}
+        self.end = False
+--- task
+Create `Trie` with `insert(word)`, `search(word)` (whole word) and `startsWith(prefix)`
+--- check
+need("Trie")
+t = Trie()
+t.insert("apple")
+expect(t.search("apple"), True, 'search("apple")')
+expect(t.search("app"), False, 'search("app") before inserting "app"')
+expect(t.startsWith("app"), True, 'startsWith("app")')
+expect(t.startsWith("b"), False, 'startsWith("b")')
+t.insert("app")
+expect(t.search("app"), True, 'search("app") after inserting it')
+--- solution
+class Trie:
+    def __init__(self):
+        self.root = TrieNode()
+
+    def insert(self, word):
+        node = self.root
+        for ch in word:
+            if ch not in node.children:
+                node.children[ch] = TrieNode()
+            node = node.children[ch]
+        node.end = True
+
+    def _walk(self, s):
+        node = self.root
+        for ch in s:
+            if ch not in node.children:
+                return None
+            node = node.children[ch]
+        return node
+
+    def search(self, word):
+        node = self._walk(word)
+        return bool(node and node.end)
+
+    def startsWith(self, prefix):
+        return self._walk(prefix) is not None
+--- task
+Create `WordDictionary` with `addWord(word)` and `search(word)`, where `.` in the search matches any letter
+--- check
+need("WordDictionary")
+wd = WordDictionary()
+for w in ("bad", "dad", "mad"):
+    wd.addWord(w)
+for q, want in (("pad", False), ("bad", True), (".ad", True), ("b..", True), ("b.", False), ("...", True), ("....", False)):
+    expect(wd.search(q), want, f'search("{q}")')
+--- solution
+class WordDictionary:
+    def __init__(self):
+        self.root = TrieNode()
+
+    def addWord(self, word):
+        node = self.root
+        for ch in word:
+            if ch not in node.children:
+                node.children[ch] = TrieNode()
+            node = node.children[ch]
+        node.end = True
+
+    def search(self, word):
+        def go(node, i):
+            if i == len(word):
+                return node.end
+            ch = word[i]
+            if ch == ".":
+                return any(go(child, i + 1) for child in node.children.values())
+            return ch in node.children and go(node.children[ch], i + 1)
+        return go(self.root, 0)
+--- task
+Write `longest_common_prefix(words)` that returns the longest prefix shared by every word
+--- check
+cases("longest_common_prefix", [(["flower", "flow", "flight"], "fl"), (["dog", "racecar", "car"], ""), (["a"], "a"), (["ab", "ab"], "ab")])
+--- solution
+def longest_common_prefix(words):
+    prefix = words[0]
+    for w in words[1:]:
+        while not w.startswith(prefix):
+            prefix = prefix[:-1]
+    return prefix
+
+=== review-recursion
+title: Review: Objects & recursion
+kind: review
+part: 4
+--- theory
+You can now build your own data structures and think recursively. That covers linked lists, trees, tries and backtracking, which is nearly a third of the NeetCode 150. As always in a review, there's no new theory and every task mixes tools.
+
+```
+class X: def __init__(self): self.state = ...
+cur = cur.next     dummy = ListNode()     slow, fast
+if not node: return ...   dfs(node.left) / dfs(node.right)   nonlocal best
+q = deque([root]); for _ in range(len(q))
+path.append(x); backtrack(...); path.pop()
+```
+--- tip
+For *Reorder List*, combine three earlier skills: find the middle (slow/fast), reverse the second half, then merge the two halves alternately.
+--- exercise
+Both `ListNode` and `TreeNode` (with their `build` / `to_list` / `build_tree` / `tree_to_list` helpers) are available.
+--- setup
+from collections import deque
+
+class ListNode:
+    def __init__(self, val=0, next=None):
+        self.val = val
+        self.next = next
+
+    def __repr__(self):
+        vals, cur = [], self
+        while cur and len(vals) < 20:
+            vals.append(cur.val)
+            cur = cur.next
+        return f"list{vals}" + ("..." if cur else "")
+
+def build(values):
+    dummy = tail = ListNode()
+    for v in values:
+        tail.next = ListNode(v)
+        tail = tail.next
+    return dummy.next
+
+def to_list(head):
+    out = []
+    while head:
+        out.append(head.val)
+        head = head.next
+    return out
+
+class TreeNode:
+    def __init__(self, val=0, left=None, right=None):
+        self.val = val
+        self.left = left
+        self.right = right
+
+    def __repr__(self):
+        return f"tree{tree_to_list(self)}"
+
+def build_tree(values):
+    if not values or values[0] is None:
+        return None
+    root = TreeNode(values[0])
+    queue, i = [root], 1
+    for node in queue:
+        if i < len(values) and values[i] is not None:
+            node.left = TreeNode(values[i])
+            queue.append(node.left)
+        i += 1
+        if i < len(values) and values[i] is not None:
+            node.right = TreeNode(values[i])
+            queue.append(node.right)
+        i += 1
+    return root
+
+def tree_to_list(root):
+    out, queue = [], [root]
+    for node in queue:
+        if node:
+            out.append(node.val)
+            queue += [node.left, node.right]
+        else:
+            out.append(None)
+    while out and out[-1] is None:
+        out.pop()
+    return out
+--- starter
+# Mix and match: classes, linked lists, trees, backtracking.
+--- task
+Write `is_same(p, q)` that returns whether two trees have the same shape and values
+--- check
+need("is_same")
+for a, b, want in (([1, 2, 3], [1, 2, 3], True), ([1, 2], [1, None, 2], False), ([1, 2, 1], [1, 1, 2], False), ([], [], True)):
+    expect(call(is_same, (build_tree(a), build_tree(b)), "is_same"), want, f"is_same(tree{a}, tree{b})")
+--- solution
+def is_same(p, q):
+    if not p or not q:
+        return p is q
+    return p.val == q.val and is_same(p.left, q.left) and is_same(p.right, q.right)
+--- task
+Write `good_nodes(root)` that counts the nodes whose value is ≥ every value on the path from the root to them
+--- check
+cases("good_nodes", [(build_tree([3, 1, 4, 3, None, 1, 5]), 4), (build_tree([3, 3, None, 4, 2]), 3), (build_tree([1]), 1)])
+--- solution
+def good_nodes(root, best=float('-inf')):
+    if not root:
+        return 0
+    good = 1 if root.val >= best else 0
+    best = max(best, root.val)
+    return good + good_nodes(root.left, best) + good_nodes(root.right, best)
+--- task
+Write `kth_smallest(root, k)` that returns the k-th smallest value in a BST (1-indexed)
+--- check
+cases("kth_smallest", [((build_tree([3, 1, 4, None, 2]), 1), 1), ((build_tree([5, 3, 6, 2, 4, None, None, 1]), 3), 3), ((build_tree([2, 1, 3]), 3), 3)])
+--- solution
+def kth_smallest(root, k):
+    stack, cur = [], root
+    while True:
+        while cur:
+            stack.append(cur)
+            cur = cur.left
+        cur = stack.pop()
+        k -= 1
+        if k == 0:
+            return cur.val
+        cur = cur.right
+--- task
+Write `letter_combinations(digits)` that returns every string the phone-keypad digits could spell (`""` gives `[]`)
+--- check
+cases("letter_combinations", [("23", ["ad", "ae", "af", "bd", "be", "bf", "cd", "ce", "cf"]), ("", []), ("2", ["a", "b", "c"])], norm=sorted)
+--- solution
+def letter_combinations(digits):
+    keys = {"2": "abc", "3": "def", "4": "ghi", "5": "jkl", "6": "mno", "7": "pqrs", "8": "tuv", "9": "wxyz"}
+    if not digits:
+        return []
+    res = []
+    def go(i, path):
+        if i == len(digits):
+            res.append(path)
+            return
+        for ch in keys[digits[i]]:
+            go(i + 1, path + ch)
+    go(0, "")
+    return res
+--- task
+Write `reorder(head)` that reorders `L0 → L1 → … → Ln` into `L0 → Ln → L1 → Ln-1 → …` **in place** (no return value needed)
+--- check
+need("reorder")
+for vals, want in (([1, 2, 3, 4], [1, 4, 2, 3]), ([1, 2, 3, 4, 5], [1, 5, 2, 4, 3]), ([1], [1]), ([1, 2], [1, 2])):
+    h = build(vals)
+    call(lambda x: reorder(x), (build(vals),), "reorder")
+    reorder(h)
+    expect(to_list(h), want, f"list{vals} after reorder()")
+--- solution
+def reorder(head):
+    slow, fast = head, head.next
+    while fast and fast.next:
+        slow, fast = slow.next, fast.next.next
+    second, slow.next = slow.next, None
+    prev = None
+    while second:
+        nxt = second.next
+        second.next = prev
+        prev, second = second, nxt
+    first, second = head, prev
+    while second:
+        n1, n2 = first.next, second.next
+        first.next, second.next = second, n1
+        first, second = n1, n2
