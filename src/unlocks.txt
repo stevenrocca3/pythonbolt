@@ -1,0 +1,31 @@
+# lesson-id: NeetCode 150 problem numbers (the # column in the tracker spreadsheet)
+# A problem is listed under the lesson that completes the Python you need to attempt it.
+functions: 7, 140
+sets: 1, 9, 139
+dicts: 3
+counter-defaultdict: 2, 4
+characters: 6, 142
+grids: 8, 136, 137, 138
+sorting: 5
+two-pointers: 10, 11, 12, 13, 14
+sliding-window: 15, 16, 17, 18, 19
+stacks: 21, 23, 25, 26, 27
+deque: 20
+binary-search: 28, 29, 30, 31, 32, 34
+heaps: 65, 66, 67, 68
+classes: 22, 33, 64, 69, 70, 143
+linked-lists: 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45
+recursion: 141
+tree-dfs: 46, 47, 48, 49, 50, 51, 52, 55, 56, 57, 58, 59
+tree-bfs: 53, 54, 60
+backtracking: 24, 71, 72, 73, 74, 75, 76, 77, 78, 79
+tries: 61, 62, 63
+graph-grids: 80, 81, 83, 84, 85, 86
+adjacency-topo: 82, 87, 88, 92, 94, 97
+union-find: 89, 90, 91
+dijkstra: 93, 95, 96, 98
+memoization: 99, 100, 101, 102, 105, 108
+tabulation: 103, 104, 106, 107, 109, 110
+dp-2d: 111, 112, 113, 114, 115, 116, 117, 118, 119, 120, 121
+greedy-intervals: 122, 123, 124, 125, 126, 127, 128, 129, 130, 131, 132, 133, 134, 135
+bits: 144, 145, 146, 147, 148, 149, 150
