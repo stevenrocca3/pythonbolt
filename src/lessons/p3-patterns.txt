@@ -1,0 +1,650 @@
+=== two-pointers
+title: Two pointers
+part: 3
+--- theory
+You can now write any loop. Part 3 is about the *shapes* of loop that NeetCode solutions keep reusing. The first is **two pointers**: two indexes that move through the same sequence, usually toward each other. On sorted or symmetric data this turns an O(n²) "check every pair" into a single O(n) pass.
+
+```
+l, r = 0, len(nums) - 1
+⟦while l < r⟧:
+    if nums[l] + nums[r] == target:
+        return [l, r]
+    elif nums[l] + nums[r] < target:
+        ⟦l += 1⟧        # need a bigger sum
+    else:
+        ⟦r -= 1⟧        # need a smaller sum
+```
+
+Python makes the moves tidy:
+
+| Need | Idiom |
+| swap two items | `nums[l], nums[r] = nums[r], nums[l]` |
+| skip junk safely | `while l < r and not s[l].isalnum(): l += 1` |
+| move both | `l, r = l + 1, r - 1` |
+| skip duplicates (3Sum) | `if i > 0 and nums[i] == nums[i - 1]: continue` |
+
+Each step moves a pointer by one and they never cross, so the loop runs at most n times.
+--- tip
+The guard `l < r` inside the inner skip loops matters. Without it, a string like `".,"` walks a pointer right off the end.
+--- exercise
+Use two pointers in each task, with no slicing tricks or built-in reversal.
+--- setup
+nums = [1, 2, 3, 4, 5, 6]
+--- starter
+l, r = 0, len(nums) - 1
+print(nums[l], nums[r])
+--- task
+Reverse `nums` **in place** by swapping with two pointers (no `[::-1]` or `.reverse()`)
+--- check
+expect(nums, [6, 5, 4, 3, 2, 1], "`nums`")
+assert "[::-1]" not in _src and "reverse" not in _src, "Swap with two pointers instead of reversing."
+--- solution
+l, r = 0, len(nums) - 1
+while l < r:
+    nums[l], nums[r] = nums[r], nums[l]
+    l, r = l + 1, r - 1
+--- task
+Write `is_palindrome(s)` that ignores non-alphanumeric characters and case, using two pointers (don't build a cleaned string)
+--- check
+cases("is_palindrome", [("A man, a plan, a canal: Panama", True), ("race a car", False), (" ", True), (".,", True), ("0P", False)])
+--- solution
+def is_palindrome(s):
+    l, r = 0, len(s) - 1
+    while l < r:
+        while l < r and not s[l].isalnum():
+            l += 1
+        while l < r and not s[r].isalnum():
+            r -= 1
+        if s[l].lower() != s[r].lower():
+            return False
+        l, r = l + 1, r - 1
+    return True
+--- task
+Write `pair_sum(numbers, target)` for a **sorted** list that returns the 1-indexed positions `[i, j]` of two numbers adding to `target`
+--- check
+cases("pair_sum", [(([2, 7, 11, 15], 9), [1, 2]), (([2, 3, 4], 6), [1, 3]), (([-1, 0], -1), [1, 2])])
+--- solution
+def pair_sum(numbers, target):
+    l, r = 0, len(numbers) - 1
+    while l < r:
+        s = numbers[l] + numbers[r]
+        if s == target:
+            return [l + 1, r + 1]
+        if s < target:
+            l += 1
+        else:
+            r -= 1
+--- task
+Write `max_area(height)`: pick two lines that hold the most water, where area = `min(height[l], height[r]) * (r - l)`. Always move the shorter side inward
+--- check
+cases("max_area", [([1, 8, 6, 2, 5, 4, 8, 3, 7], 49), ([1, 1], 1), ([4, 3, 2, 1, 4], 16)])
+--- solution
+def max_area(height):
+    l, r = 0, len(height) - 1
+    best = 0
+    while l < r:
+        best = max(best, min(height[l], height[r]) * (r - l))
+        if height[l] < height[r]:
+            l += 1
+        else:
+            r -= 1
+    return best
+
+=== sliding-window
+title: Sliding window
+part: 3
+--- theory
+Two pointers that move in the *same* direction form a **window**: the contiguous stretch `s[l..r]`. Any time a problem says "substring" or "subarray" plus "longest", "shortest" or "at most k", think sliding window. The right edge grows with a `for` loop, and the left edge shrinks with a `while` loop whenever the window breaks a rule.
+
+```
+l = 0
+window = set()
+for r in range(len(s)):          # 1. grow: take s[r]
+    ⟦while s[r] in window⟧:        # 2. shrink until valid again
+        window.remove(s[l])
+        ⟦l += 1⟧
+    window.add(s[r])
+    best = max(best, ⟦r - l + 1⟧)  # 3. record the window size
+```
+
+The window's *state* (a set, a `Counter`, a running sum) is updated incrementally as items enter and leave, so the whole scan is O(n).
+
+| Window kind | How it moves |
+| fixed size `k` | add `nums[r]`, subtract `nums[r - k]` once `r >= k` |
+| longest valid | grow every step, shrink *while* invalid, record after |
+| shortest valid | grow every step, record and shrink *while* valid |
+--- tip
+In *Longest Repeating Character Replacement* the window is valid while `window_size - most_common_count <= k`. Track the max count as you go instead of recomputing it.
+--- exercise
+Slide some windows. `Counter` is imported for you.
+--- setup
+from collections import Counter
+nums = [2, 1, 5, 1, 3, 2]
+--- starter
+k = 3
+print(sum(nums[:k]))
+--- task
+Store the largest sum of any 3 consecutive values in `nums` in `best3`. Use a fixed window that adds the new value and subtracts the one leaving
+--- check
+need("best3")
+expect(best3, 9, "`best3`")
+assert "for" in _src, "Slide the window with a loop."
+--- solution
+window = sum(nums[:3])
+best3 = window
+for r in range(3, len(nums)):
+    window += nums[r] - nums[r - 3]
+    best3 = max(best3, window)
+--- task
+Write `longest_unique(s)` that returns the length of the longest substring with no repeated characters
+--- check
+cases("longest_unique", [("abcabcbb", 3), ("bbbbb", 1), ("pwwkew", 3), ("", 0), ("dvdf", 3)])
+--- solution
+def longest_unique(s):
+    window, l, best = set(), 0, 0
+    for r in range(len(s)):
+        while s[r] in window:
+            window.remove(s[l])
+            l += 1
+        window.add(s[r])
+        best = max(best, r - l + 1)
+    return best
+--- task
+Write `min_len_sum(target, nums)` that returns the length of the shortest contiguous subarray with sum ≥ `target`, or `0` if there is none
+--- check
+cases("min_len_sum", [((7, [2, 3, 1, 2, 4, 3]), 2), ((4, [1, 4, 4]), 1), ((11, [1, 1, 1, 1, 1, 1, 1, 1]), 0)])
+--- solution
+def min_len_sum(target, nums):
+    l, total, best = 0, 0, float('inf')
+    for r, x in enumerate(nums):
+        total += x
+        while total >= target:
+            best = min(best, r - l + 1)
+            total -= nums[l]
+            l += 1
+    return 0 if best == float('inf') else best
+--- task
+Write `character_replacement(s, k)`: the length of the longest substring you can make all one letter by changing at most `k` characters
+--- check
+cases("character_replacement", [(("ABAB", 2), 4), (("AABABBA", 1), 4), (("AAAA", 0), 4)])
+--- solution
+def character_replacement(s, k):
+    count = Counter()
+    l = best = top = 0
+    for r, ch in enumerate(s):
+        count[ch] += 1
+        top = max(top, count[ch])
+        while (r - l + 1) - top > k:
+            count[s[l]] -= 1
+            l += 1
+        best = max(best, r - l + 1)
+    return best
+
+=== stacks
+title: Stacks
+part: 3
+--- theory
+A **stack** is last-in, first-out, like a pile of plates. In Python a plain list *is* a stack: `append` pushes onto the top and `pop` takes from the top, both in O(1). Stacks are the answer whenever the most recent unfinished thing matters: matching brackets, evaluating expressions, undoing.
+
+```
+stack = []
+stack⟦.append⟧(x)      # push
+top = stack⟦[-1]⟧      # peek
+stack⟦.pop()⟧          # pop
+if not stack: ...    # empty?
+```
+
+The **monotonic stack** is the power move. It keeps indexes whose values are in increasing (or decreasing) order, and it pops whenever a new value breaks that order. Each pop answers a question like "what is the next warmer day?" Every index is pushed and popped at most once, so the whole thing is O(n).
+
+```
+for i, t in enumerate(temps):
+    ⟦while stack and temps[stack[-1]] < t⟧:
+        j = stack.pop()
+        answer[j] = i - j
+    stack.append(i)
+```
+
+| Problem smell | Stack idea |
+| matching pairs | push openers, pop on a closer |
+| evaluate tokens | push numbers, pop two on an operator |
+| "next greater / smaller" | monotonic stack of indexes |
+--- tip
+`stack.pop()` on an empty list raises `IndexError`. Guard it with `if stack` or `while stack and ...`. A dict like `{")": "(", "]": "[", "}": "{"}` makes bracket matching a lookup.
+--- exercise
+`temps` holds daily temperatures.
+--- setup
+temps = [73, 74, 75, 71, 69, 72, 76, 73]
+--- starter
+stack = []
+stack.append(1)
+print(stack[-1], stack)
+--- task
+Write `is_valid(s)` that returns whether the brackets `()[]{}` in `s` are balanced and correctly nested
+--- check
+cases("is_valid", [("()", True), ("()[]{}", True), ("(]", False), ("([)]", False), ("{[]}", True), ("(", False), ("]", False)])
+--- solution
+def is_valid(s):
+    pairs = {")": "(", "]": "[", "}": "{"}
+    stack = []
+    for ch in s:
+        if ch in pairs:
+            if not stack or stack.pop() != pairs[ch]:
+                return False
+        else:
+            stack.append(ch)
+    return not stack
+--- task
+Write `eval_rpn(tokens)` that evaluates Reverse Polish Notation, where division truncates toward zero
+--- check
+cases("eval_rpn", [(["2", "1", "+", "3", "*"], 9), (["4", "13", "5", "/", "+"], 6), (["10", "6", "9", "3", "+", "-11", "*", "/", "*", "17", "+", "5", "+"], 22)])
+--- solution
+def eval_rpn(tokens):
+    stack = []
+    for t in tokens:
+        if t in "+-*/":
+            b, a = stack.pop(), stack.pop()
+            if t == "+":
+                stack.append(a + b)
+            elif t == "-":
+                stack.append(a - b)
+            elif t == "*":
+                stack.append(a * b)
+            else:
+                stack.append(int(a / b))
+        else:
+            stack.append(int(t))
+    return stack[-1]
+--- task
+Store in `wait` the number of days until a warmer temperature for each day of `temps` (`0` if never), using a monotonic stack
+--- check
+need("wait")
+expect(wait, [1, 1, 4, 2, 1, 1, 0, 0], "`wait`")
+assert ".pop()" in _src, "Use a stack that you pop from."
+--- solution
+wait = [0] * len(temps)
+stack = []
+for i, t in enumerate(temps):
+    while stack and temps[stack[-1]] < t:
+        j = stack.pop()
+        wait[j] = i - j
+    stack.append(i)
+--- task
+Write `largest_rectangle(heights)` that returns the area of the largest rectangle in a histogram
+--- check
+cases("largest_rectangle", [([2, 1, 5, 6, 2, 3], 10), ([2, 4], 4), ([1], 1), ([2, 1, 2], 3)])
+--- solution
+def largest_rectangle(heights):
+    stack = []  # (start index, height)
+    best = 0
+    for i, h in enumerate(heights):
+        start = i
+        while stack and stack[-1][1] > h:
+            j, hh = stack.pop()
+            best = max(best, hh * (i - j))
+            start = j
+        stack.append((start, h))
+    for j, hh in stack:
+        best = max(best, hh * (len(heights) - j))
+    return best
+
+=== deque
+title: Queues with deque
+part: 3
+--- theory
+A stack takes from the *end*. A **queue** takes from the *front*: first in, first out. You might reach for `nums.pop(0)`, but that's O(n), because every other item has to shift left. Python's `collections.deque` ("deck") is a double-ended queue with O(1) operations at **both** ends.
+
+```
+from collections import deque
+q = deque([1, 2, 3])
+q.append(4)          # add to the back
+q⟦.popleft()⟧          # remove from the front, O(1)
+q⟦.appendleft(0)⟧      # add to the front
+q[0], q[-1]          # peek at either end
+```
+
+Queues drive every **breadth-first search** (BFS) you'll write for trees and graphs. A deque can also be a **monotonic queue**: it keeps the indexes of candidates for "max of the current window", dropping useless ones from the back and expired ones from the front.
+
+| Operation | list | deque |
+| append / pop at end | O(1) | O(1) |
+| add / remove at front | **O(n)** | O(1) |
+| index in the middle | O(1) | O(n) |
+--- tip
+`deque(maxlen=k)` automatically drops items from the opposite end once it's full, which is handy for "last k items" problems.
+--- exercise
+`deque` is already imported.
+--- setup
+from collections import deque
+nums = [1, 3, -1, -3, 5, 3, 6, 7]
+--- starter
+q = deque([1, 2, 3])
+print(q)
+--- task
+Make `q` a deque that holds `0, 1, 2, 3, 4` by starting from `deque([1, 2, 3])` and adding to both ends
+--- check
+need("q")
+assert isinstance(q, deque), "`q` should be a deque."
+expect(list(q), [0, 1, 2, 3, 4], "`list(q)`")
+assert "appendleft" in _src, "Add to the front with `appendleft`."
+--- solution
+q = deque([1, 2, 3])
+q.appendleft(0)
+q.append(4)
+--- task
+Write `rotate_left(items, k)` that moves the first `k` items to the back using `popleft` and `append`, and returns a list
+--- check
+cases("rotate_left", [(([1, 2, 3, 4, 5], 2), [3, 4, 5, 1, 2]), (([1], 0), [1]), (([1, 2], 2), [1, 2])])
+assert "popleft" in _src, "Use a deque with `popleft()`."
+--- solution
+def rotate_left(items, k):
+    d = deque(items)
+    for _ in range(k):
+        d.append(d.popleft())
+    return list(d)
+--- task
+Write `recent_counts(times)`: for each ping time `t` (in increasing order) return how many pings happened in `[t - 3000, t]`, using a deque
+--- check
+cases("recent_counts", [([1, 100, 3001, 3002], [1, 2, 3, 3]), ([5], [1]), ([1, 5000, 9000], [1, 1, 1])])
+--- solution
+def recent_counts(times):
+    q, out = deque(), []
+    for t in times:
+        q.append(t)
+        while q[0] < t - 3000:
+            q.popleft()
+        out.append(len(q))
+    return out
+--- task
+Write `window_max(nums, k)` that returns the maximum of every window of size `k`, using a monotonic deque of indexes
+--- check
+cases("window_max", [(([1, 3, -1, -3, 5, 3, 6, 7], 3), [3, 3, 5, 5, 6, 7]), (([1], 1), [1]), (([9, 8, 7], 2), [9, 8]), (([1, -1], 1), [1, -1])])
+--- solution
+def window_max(nums, k):
+    q, out = deque(), []
+    for r, x in enumerate(nums):
+        while q and nums[q[-1]] < x:
+            q.pop()
+        q.append(r)
+        if q[0] <= r - k:
+            q.popleft()
+        if r >= k - 1:
+            out.append(nums[q[0]])
+    return out
+
+=== binary-search
+title: Binary search & bisect
+part: 3
+--- theory
+If the data is **sorted**, or the answer has a yes/no boundary, you can throw away half the possibilities with each guess. That gives O(log n) instead of O(n). The code is short, but off-by-one errors are everywhere, so learn one template and stick to it.
+
+```
+l, r = 0, len(nums) - 1
+⟦while l <= r⟧:
+    m = ⟦(l + r) // 2⟧
+    if nums[m] == target:
+        return m
+    elif nums[m] < target:
+        l = m + 1
+    else:
+        r = m - 1
+return -1
+```
+
+**Binary search on the answer:** when a problem asks for "the minimum speed / capacity / time such that something works", search over the *answer range* with a helper `ok(x)` that returns `True` for every value at or above the boundary:
+
+```
+l, r = lo, hi
+while l < r:
+    m = (l + r) // 2
+    if ok(m): r = m        # m works, so try smaller
+    else:     l = m + 1    # m fails, so go bigger
+return l
+```
+
+| Tool | Meaning |
+| `bisect_left(a, x)` | first index where `x` could be inserted to keep `a` sorted |
+| `bisect_right(a, x)` | same, but after any existing `x`s |
+| `(a + b - 1) // b` | ceiling division without floats |
+| `divmod(m, cols)` | turn a flat index into `(row, col)` |
+--- tip
+Python integers never overflow, so `(l + r) // 2` is perfectly safe. Java and C++ programmers write `l + (r - l) // 2` to avoid overflow, and you'll see that in translated solutions too.
+--- exercise
+`nums` is sorted. `bisect_left` and `bisect_right` are imported.
+--- setup
+from bisect import bisect_left, bisect_right
+nums = [-1, 0, 3, 5, 9, 12]
+--- starter
+l, r = 0, len(nums) - 1
+m = (l + r) // 2
+print(m, nums[m])
+--- task
+Write `search(nums, target)` that returns the index of `target` in sorted `nums`, or `-1`, in O(log n)
+--- check
+cases("search", [(([-1, 0, 3, 5, 9, 12], 9), 4), (([-1, 0, 3, 5, 9, 12], 2), -1), (([5], 5), 0), (([], 1), -1)])
+--- solution
+def search(nums, target):
+    l, r = 0, len(nums) - 1
+    while l <= r:
+        m = (l + r) // 2
+        if nums[m] == target:
+            return m
+        if nums[m] < target:
+            l = m + 1
+        else:
+            r = m - 1
+    return -1
+--- task
+Store in `pos` the index where `4` would be inserted into `nums` to keep it sorted, using `bisect_left`
+--- check
+need("pos")
+expect(pos, 3, "`pos`")
+assert "bisect_left" in _src, "Use `bisect_left`."
+--- solution
+pos = bisect_left(nums, 4)
+--- task
+Write `min_eating_speed(piles, h)`: the smallest integer speed `k` that lets Koko eat all the piles within `h` hours, where each pile takes `ceil(pile / k)` hours
+--- check
+cases("min_eating_speed", [(([3, 6, 7, 11], 8), 4), (([30, 11, 23, 4, 20], 5), 30), (([30, 11, 23, 4, 20], 6), 23), (([1000000000], 2), 500000000)])
+--- solution
+def min_eating_speed(piles, h):
+    def ok(k):
+        return sum((p + k - 1) // k for p in piles) <= h
+    l, r = 1, max(piles)
+    while l < r:
+        m = (l + r) // 2
+        if ok(m):
+            r = m
+        else:
+            l = m + 1
+    return l
+--- task
+Write `find_min(nums)` that returns the minimum of a sorted array that has been rotated, in O(log n)
+--- check
+cases("find_min", [([3, 4, 5, 1, 2], 1), ([4, 5, 6, 7, 0, 1, 2], 0), ([11, 13, 15, 17], 11), ([2, 1], 1), ([1], 1)])
+--- solution
+def find_min(nums):
+    l, r = 0, len(nums) - 1
+    while l < r:
+        m = (l + r) // 2
+        if nums[m] > nums[r]:
+            l = m + 1
+        else:
+            r = m
+    return nums[l]
+
+=== heaps
+title: Heaps with heapq
+part: 3
+--- theory
+Sorting gives you *everything* in order for O(n log n). Often you only need the **smallest so far**, the **k largest**, or the **next cheapest** while items keep arriving. A **heap** gives you the minimum in O(1) and add/remove in O(log n). Python's `heapq` module turns a plain list into a min-heap.
+
+```
+import heapq
+h = []
+heapq⟦.heappush⟧(h, 5)
+smallest = ⟦h[0]⟧                  # peek
+heapq⟦.heappop⟧(h)                 # remove the smallest
+heapq⟦.heapify⟧(nums)              # list -> heap in place, O(n)
+```
+
+There's no max-heap built in. The standard trick is to **negate** the values: push `-x`, and negate again when you pop. Heaps also accept **tuples**, compared item by item, so `(priority, item)` pairs are the norm.
+
+| Goal | Idiom |
+| max-heap | `heappush(h, -x)` and `-heappop(h)` |
+| priority queue | `heappush(h, (dist, node))` |
+| keep the k largest | min-heap of size k: push, then pop if `len(h) > k` |
+| one-off k smallest | `heapq.nsmallest(k, nums, key=...)` |
+--- tip
+If two tuples tie on the first item, Python compares the second. If the second is something uncomparable (like a `ListNode`), you get a `TypeError`. Add a counter as a tie-breaker: `(val, i, node)`.
+--- exercise
+`heapq` is imported.
+--- setup
+import heapq
+nums = [5, 1, 8, 3, 9, 2]
+--- starter
+h = []
+heapq.heappush(h, 5)
+print(h[0])
+--- task
+Make `h` a heap built from a **copy** of `nums` using `heapify`, and store its smallest item in `smallest` by peeking
+--- check
+need("h", "smallest")
+expect(sorted(h), sorted(nums), "the items in `h`")
+assert all(h[i] <= h[c] for i in range(len(h)) for c in (2 * i + 1, 2 * i + 2) if c < len(h)), "`h` isn't a valid heap. Call `heapq.heapify` on it."
+expect(smallest, 1, "`smallest`")
+expect(nums, [5, 1, 8, 3, 9, 2], "`nums` (it should be unchanged)")
+--- solution
+h = nums[:]
+heapq.heapify(h)
+smallest = h[0]
+--- task
+Write `last_stone(stones)`: repeatedly smash the two heaviest stones; if they differ, the difference goes back in. Return the last weight, or `0`. Use a max-heap via negation
+--- check
+cases("last_stone", [([2, 7, 4, 1, 8, 1], 1), ([1], 1), ([2, 2], 0)])
+--- solution
+def last_stone(stones):
+    h = [-s for s in stones]
+    heapq.heapify(h)
+    while len(h) > 1:
+        a, b = -heapq.heappop(h), -heapq.heappop(h)
+        if a != b:
+            heapq.heappush(h, -(a - b))
+    return -h[0] if h else 0
+--- task
+Write `kth_largest(nums, k)` that keeps a min-heap of size `k`
+--- check
+cases("kth_largest", [(([3, 2, 1, 5, 6, 4], 2), 5), (([3, 2, 3, 1, 2, 4, 5, 5, 6], 4), 4), (([1], 1), 1)])
+--- solution
+def kth_largest(nums, k):
+    h = []
+    for x in nums:
+        heapq.heappush(h, x)
+        if len(h) > k:
+            heapq.heappop(h)
+    return h[0]
+--- task
+Write `k_closest(points, k)` that returns the `k` points closest to the origin `(0, 0)` (any order)
+--- check
+cases("k_closest", [(([[1, 3], [-2, 2]], 1), [[-2, 2]]), (([[3, 3], [5, -1], [-2, 4]], 2), [[3, 3], [-2, 4]])], norm=sorted)
+--- solution
+def k_closest(points, k):
+    return heapq.nsmallest(k, points, key=lambda p: p[0] ** 2 + p[1] ** 2)
+
+=== review-patterns
+title: Review: Pattern idioms
+kind: review
+part: 3
+--- theory
+That's the whole pattern toolkit: two pointers, sliding windows, stacks, queues, binary search and heaps. These five tasks are real NeetCode problems with no hints about which tool to use. That's the skill interviews actually test: recognizing the shape.
+
+```
+while l < r:                       for r in ...: while invalid: l += 1
+stack.append / stack.pop / stack[-1]      deque.popleft()
+while l <= r: m = (l + r) // 2     heapq.heappush(h, (prio, x))
+```
+--- tip
+If you're stuck, ask: *Is the input sorted?* (binary search / two pointers) *Contiguous range?* (window) *Next greater?* (monotonic stack) *Repeatedly need the smallest?* (heap)
+--- exercise
+Every helper module is imported. Pick the right tool for each task.
+--- setup
+import heapq
+from bisect import bisect_left
+from collections import Counter, deque
+--- starter
+# Pick the right pattern for each task.
+--- task
+Write `trap(height)` that returns how much rain water the elevation map holds
+--- check
+cases("trap", [([0, 1, 0, 2, 1, 0, 1, 3, 2, 1, 2, 1], 6), ([4, 2, 0, 3, 2, 5], 9), ([], 0), ([3], 0)])
+--- solution
+def trap(height):
+    l, r = 0, len(height) - 1
+    lmax = rmax = water = 0
+    while l < r:
+        if height[l] < height[r]:
+            lmax = max(lmax, height[l])
+            water += lmax - height[l]
+            l += 1
+        else:
+            rmax = max(rmax, height[r])
+            water += rmax - height[r]
+            r -= 1
+    return water
+--- task
+Write `check_inclusion(s1, s2)` that returns whether some permutation of `s1` appears as a substring of `s2`
+--- check
+cases("check_inclusion", [(("ab", "eidbaooo"), True), (("ab", "eidboaoo"), False), (("adc", "dcda"), True), (("abc", "ab"), False)])
+--- solution
+def check_inclusion(s1, s2):
+    k = len(s1)
+    need_c = Counter(s1)
+    window = Counter(s2[:k])
+    if window == need_c:
+        return True
+    for r in range(k, len(s2)):
+        window[s2[r]] += 1
+        window[s2[r - k]] -= 1
+        if window[s2[r - k]] == 0:
+            del window[s2[r - k]]
+        if window == need_c:
+            return True
+    return False
+--- task
+Write `car_fleet(target, position, speed)`: cars can't pass each other, so a faster car that catches up joins the fleet ahead. Return how many fleets arrive at `target`
+--- check
+cases("car_fleet", [((12, [10, 8, 0, 5, 3], [2, 4, 1, 1, 3]), 3), ((10, [3], [3]), 1), ((100, [0, 2, 4], [4, 2, 1]), 1)])
+--- solution
+def car_fleet(target, position, speed):
+    stack = []
+    for p, s in sorted(zip(position, speed), reverse=True):
+        t = (target - p) / s
+        if not stack or t > stack[-1]:
+            stack.append(t)
+    return len(stack)
+--- task
+Write `search_matrix(matrix, target)`: rows are sorted and each row starts after the previous one ends. Return whether `target` is present, in O(log(m·n))
+--- check
+m = [[1, 3, 5, 7], [10, 11, 16, 20], [23, 30, 34, 60]]
+cases("search_matrix", [((m, 3), True), ((m, 13), False), ((m, 60), True), (([[1]], 0), False)])
+--- solution
+def search_matrix(matrix, target):
+    rows, cols = len(matrix), len(matrix[0])
+    l, r = 0, rows * cols - 1
+    while l <= r:
+        m = (l + r) // 2
+        v = matrix[m // cols][m % cols]
+        if v == target:
+            return True
+        if v < target:
+            l = m + 1
+        else:
+            r = m - 1
+    return False
+--- task
+Write `top_k_frequent_heap(nums, k)` that returns the `k` most frequent values (any order), using `heapq.nlargest` with a `key`
+--- check
+cases("top_k_frequent_heap", [(([1, 1, 1, 2, 2, 3], 2), [1, 2]), (([1], 1), [1])], norm=sorted)
+assert "nlargest" in _src, "Use `heapq.nlargest(k, counts, key=counts.get)`."
+--- solution
+def top_k_frequent_heap(nums, k):
+    counts = Counter(nums)
+    return heapq.nlargest(k, counts, key=counts.get)
