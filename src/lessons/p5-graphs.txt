@@ -1,0 +1,622 @@
+=== graph-grids
+title: Graph traversal on grids
+part: 5
+--- theory
+A grid is secretly a **graph**. Each cell is a node, connected to its up/down/left/right neighbours. You already have every piece you need: the directions list and bounds check from the Grids lesson, recursion from Part 4, and `deque` from Part 3. Graph traversal just puts them together with a **visited** set so you never process a cell twice.
+
+```
+def dfs(r, c):
+    if not (0 <= r < rows and 0 <= c < cols) or grid[r][c] != "1" or ⟦(r, c) in seen⟧:
+        return
+    ⟦seen.add((r, c))⟧
+    for dr, dc in DIRS:
+        dfs(r + dr, c + dc)
+
+count = 0
+for r in range(rows):
+    for c in range(cols):
+        if grid[r][c] == "1" and (r, c) not in seen:
+            dfs(r, c)            # floods one whole island
+            count += 1
+```
+
+Use **DFS** (recursion) to explore or count connected regions. Use **BFS** (a deque) when you need the *shortest* number of steps, because BFS reaches cells in order of distance. **Multi-source BFS** starts with *every* source in the queue at once (all rotten oranges, all gates) and spreads outward one level per minute.
+
+| Need | Tool |
+| count / size regions | DFS from each unvisited cell |
+| fewest steps | BFS, one level at a time |
+| spread from many starts | put all starts in the deque first |
+| "can reach the border" | search *backwards* from the border |
+--- tip
+Instead of a `seen` set, many solutions mark visited cells by overwriting them (`grid[r][c] = "0"`). It's faster and uses less memory, but it destroys the input. Mention that trade-off in interviews.
+--- exercise
+Each function receives its own fresh grid, so mutating it is fine. `deque` is imported.
+--- setup
+import sys
+from collections import deque
+sys.setrecursionlimit(10000)
+DIRS = [(1, 0), (-1, 0), (0, 1), (0, -1)]
+--- starter
+grid = [["1", "1", "0"], ["0", "1", "0"], ["0", "0", "1"]]
+for row in grid:
+    print("".join(row))
+--- task
+Write `num_islands(grid)` that counts the groups of `"1"` cells connected up/down/left/right
+--- check
+g1 = [["1", "1", "1", "1", "0"], ["1", "1", "0", "1", "0"], ["1", "1", "0", "0", "0"], ["0", "0", "0", "0", "0"]]
+g2 = [["1", "1", "0", "0", "0"], ["1", "1", "0", "0", "0"], ["0", "0", "1", "0", "0"], ["0", "0", "0", "1", "1"]]
+cases("num_islands", [(g1, 1), (g2, 3), ([["0"]], 0)])
+--- solution
+def num_islands(grid):
+    rows, cols = len(grid), len(grid[0])
+    def dfs(r, c):
+        if not (0 <= r < rows and 0 <= c < cols) or grid[r][c] != "1":
+            return
+        grid[r][c] = "0"
+        for dr, dc in DIRS:
+            dfs(r + dr, c + dc)
+    count = 0
+    for r in range(rows):
+        for c in range(cols):
+            if grid[r][c] == "1":
+                dfs(r, c)
+                count += 1
+    return count
+--- task
+Write `max_area(grid)` that returns the size of the largest island of `1`s (integers this time)
+--- check
+g = [[0, 0, 1, 0, 0], [0, 1, 1, 1, 0], [0, 0, 1, 0, 0], [1, 1, 0, 0, 1]]
+cases("max_area", [(g, 5), ([[0, 0]], 0), ([[1]], 1)])
+--- solution
+def max_area(grid):
+    rows, cols = len(grid), len(grid[0])
+    def dfs(r, c):
+        if not (0 <= r < rows and 0 <= c < cols) or grid[r][c] != 1:
+            return 0
+        grid[r][c] = 0
+        return 1 + sum(dfs(r + dr, c + dc) for dr, dc in DIRS)
+    return max((dfs(r, c) for r in range(rows) for c in range(cols)), default=0)
+--- task
+Write `oranges(grid)`: every minute, fresh oranges (`1`) next to rotten ones (`2`) rot. Return the minutes until none are fresh, or `-1` if that's impossible. Use multi-source BFS
+--- check
+cases("oranges", [([[2, 1, 1], [1, 1, 0], [0, 1, 1]], 4), ([[2, 1, 1], [0, 1, 1], [1, 0, 1]], -1), ([[0, 2]], 0), ([[1]], -1)])
+--- solution
+def oranges(grid):
+    rows, cols = len(grid), len(grid[0])
+    q, fresh = deque(), 0
+    for r in range(rows):
+        for c in range(cols):
+            if grid[r][c] == 2:
+                q.append((r, c))
+            elif grid[r][c] == 1:
+                fresh += 1
+    minutes = 0
+    while q and fresh:
+        for _ in range(len(q)):
+            r, c = q.popleft()
+            for dr, dc in DIRS:
+                nr, nc = r + dr, c + dc
+                if 0 <= nr < rows and 0 <= nc < cols and grid[nr][nc] == 1:
+                    grid[nr][nc] = 2
+                    fresh -= 1
+                    q.append((nr, nc))
+        minutes += 1
+    return minutes if fresh == 0 else -1
+--- task
+Write `shortest_path(grid)`: the number of cells on the shortest path from the top-left to the bottom-right moving through `0` cells (4 directions), or `-1`
+--- check
+cases("shortest_path", [([[0, 1], [0, 0]], 3), ([[0, 0, 0], [1, 1, 0], [1, 1, 0]], 5), ([[1, 0], [0, 0]], -1), ([[0]], 1), ([[0, 1], [1, 0]], -1)])
+--- solution
+def shortest_path(grid):
+    rows, cols = len(grid), len(grid[0])
+    if grid[0][0] or grid[-1][-1]:
+        return -1
+    q, seen = deque([(0, 0, 1)]), {(0, 0)}
+    while q:
+        r, c, d = q.popleft()
+        if (r, c) == (rows - 1, cols - 1):
+            return d
+        for dr, dc in DIRS:
+            nr, nc = r + dr, c + dc
+            if 0 <= nr < rows and 0 <= nc < cols and grid[nr][nc] == 0 and (nr, nc) not in seen:
+                seen.add((nr, nc))
+                q.append((nr, nc, d + 1))
+    return -1
+
+=== adjacency-topo
+title: Adjacency lists & topological sort
+part: 5
+--- theory
+Most graph problems don't hand you a grid. They give you an **edge list** like `[[0, 1], [1, 2]]` or a prerequisites list. Step one is always to turn it into an **adjacency list**: a dict from each node to its neighbours. `defaultdict(list)` makes this a two-liner.
+
+```
+graph = ⟦defaultdict(list)⟧
+for a, b in edges:
+    graph[a].append(b)
+    graph[b].append(a)        # undirected: add both directions
+```
+
+**Cycle detection in a directed graph** (*Course Schedule*): mark nodes as "visiting" while they're on the current DFS path. If you reach a "visiting" node again, you've found a cycle.
+
+**Topological sort**, an order where every prerequisite comes first, is easiest with **Kahn's algorithm**: count incoming edges, start with every node that has none, and peel them off with a deque.
+
+```
+indeg = [0] * n
+for course, pre in prereqs:
+    graph[pre].append(course); indeg[course] += 1
+q = deque(i for i in range(n) if ⟦indeg[i] == 0⟧)
+while q:
+    node = q.popleft(); order.append(node)
+    for nxt in graph[node]:
+        indeg[nxt] -= 1
+        if indeg[nxt] == 0: q.append(nxt)
+# a cycle exists if len(order) < n
+```
+
+| Input shape | Build |
+| `[a, b]` undirected | append both ways |
+| `[course, prereq]` | edge `prereq → course` |
+| implicit (word ladder) | generate neighbours on the fly |
+--- tip
+Words that differ by one letter can be linked through wildcard patterns. `"hot"` belongs to the buckets `"*ot"`, `"h*t"` and `"ho*"`, so neighbours are the words that share a bucket. That turns *Word Ladder* from O(n²) comparisons into fast lookups.
+--- exercise
+`defaultdict` and `deque` are imported.
+--- setup
+from collections import defaultdict, deque
+edges = [[0, 1], [0, 2], [1, 3], [2, 3]]
+--- starter
+print(edges)
+--- task
+Build `graph`, a `defaultdict(list)` adjacency list for the **undirected** `edges`
+--- check
+need("graph")
+assert isinstance(graph, defaultdict), "`graph` should be a defaultdict(list)."
+expect({k: sorted(v) for k, v in graph.items()}, {0: [1, 2], 1: [0, 3], 2: [0, 3], 3: [1, 2]}, "`graph` (neighbours sorted)")
+--- solution
+graph = defaultdict(list)
+for a, b in edges:
+    graph[a].append(b)
+    graph[b].append(a)
+--- task
+Write `count_reachable(n, edges, start)` that returns how many nodes (including `start`) can be reached in an undirected graph
+--- check
+cases("count_reachable", [((5, [[0, 1], [1, 2], [3, 4]], 0), 3), ((5, [[0, 1], [1, 2], [3, 4]], 4), 2), ((3, [], 1), 1)])
+--- solution
+def count_reachable(n, edges, start):
+    g = defaultdict(list)
+    for a, b in edges:
+        g[a].append(b)
+        g[b].append(a)
+    seen = {start}
+    stack = [start]
+    while stack:
+        node = stack.pop()
+        for nxt in g[node]:
+            if nxt not in seen:
+                seen.add(nxt)
+                stack.append(nxt)
+    return len(seen)
+--- task
+Write `can_finish(num_courses, prerequisites)`, where each pair is `[course, prereq]`. Return whether every course can be completed (no cycles)
+--- check
+cases("can_finish", [((2, [[1, 0]]), True), ((2, [[1, 0], [0, 1]]), False), ((3, [[1, 0], [2, 1]]), True), ((3, [[0, 1], [1, 2], [2, 0]]), False)])
+--- solution
+def can_finish(num_courses, prerequisites):
+    g = defaultdict(list)
+    for c, p in prerequisites:
+        g[p].append(c)
+    state = [0] * num_courses  # 0 new, 1 visiting, 2 done
+    def has_cycle(u):
+        if state[u] == 1:
+            return True
+        if state[u] == 2:
+            return False
+        state[u] = 1
+        if any(has_cycle(v) for v in g[u]):
+            return True
+        state[u] = 2
+        return False
+    return not any(has_cycle(u) for u in range(num_courses))
+--- task
+Write `find_order(num_courses, prerequisites)` that returns any valid order to take the courses (Kahn's algorithm), or `[]` if impossible
+--- check
+need("find_order")
+for n, pre in ((4, [[1, 0], [2, 0], [3, 1], [3, 2]]), (2, [[1, 0]]), (1, [])):
+    order = call(find_order, (n, pre), "find_order")
+    assert sorted(order) == list(range(n)), f"find_order({n}, {pre}) returned {order}. It should contain every course exactly once."
+    pos = {c: i for i, c in enumerate(order)}
+    assert all(pos[p] < pos[c] for c, p in pre), f"find_order({n}, {pre}) returned {order}, which takes a course before its prerequisite."
+expect(call(find_order, (2, [[0, 1], [1, 0]]), "find_order"), [], "find_order(2, [[0, 1], [1, 0]])")
+--- solution
+def find_order(num_courses, prerequisites):
+    g = defaultdict(list)
+    indeg = [0] * num_courses
+    for c, p in prerequisites:
+        g[p].append(c)
+        indeg[c] += 1
+    q = deque(i for i in range(num_courses) if indeg[i] == 0)
+    order = []
+    while q:
+        u = q.popleft()
+        order.append(u)
+        for v in g[u]:
+            indeg[v] -= 1
+            if indeg[v] == 0:
+                q.append(v)
+    return order if len(order) == num_courses else []
+--- task
+Write `ladder_length(begin, end, word_list)`: the number of words in the shortest transformation from `begin` to `end`, changing one letter at a time through words in `word_list`. Return `0` if there is none
+--- check
+wl = ["hot", "dot", "dog", "lot", "log", "cog"]
+cases("ladder_length", [(("hit", "cog", wl), 5), (("hit", "cog", wl[:-1]), 0), (("a", "c", ["a", "b", "c"]), 2)])
+--- solution
+def ladder_length(begin, end, word_list):
+    if end not in word_list:
+        return 0
+    buckets = defaultdict(list)
+    for w in word_list + [begin]:
+        for i in range(len(w)):
+            buckets[w[:i] + "*" + w[i + 1:]].append(w)
+    q, seen = deque([(begin, 1)]), {begin}
+    while q:
+        w, d = q.popleft()
+        if w == end:
+            return d
+        for i in range(len(w)):
+            for nxt in buckets[w[:i] + "*" + w[i + 1:]]:
+                if nxt not in seen:
+                    seen.add(nxt)
+                    q.append((nxt, d + 1))
+    return 0
+
+=== union-find
+title: Union-Find
+part: 5
+--- theory
+Sometimes you don't need to *walk* a graph. You just need to know "are these two nodes connected?" while edges keep arriving. **Union-Find** (also called Disjoint Set Union) answers that in almost O(1) per operation. Every node points to a parent, and the root of each tree is the group's representative.
+
+```
+parent = list(range(n))           # everyone starts as their own root
+
+def find(x):
+    while parent[x] != x:
+        ⟦parent[x] = parent[parent[x]]⟧   # path compression
+        x = parent[x]
+    return x
+
+def union(a, b):
+    ra, rb = find(a), find(b)
+    if ra == rb:
+        return False              # already connected: this edge makes a cycle
+    ⟦parent[ra] = rb⟧
+    return True
+```
+
+| Question | Union-Find answer |
+| number of components | start at `n`, subtract 1 for every successful `union` |
+| does this edge form a cycle? | `union` returns `False` |
+| is it a valid tree? | exactly `n - 1` edges and no cycle |
+
+**Union by size** (attach the smaller tree under the larger) keeps the trees flat. With path compression too, operations are effectively constant time.
+--- tip
+`find` can also be written recursively: `if parent[x] != x: parent[x] = find(parent[x])`. The loop version above can't hit Python's recursion limit, which matters on big inputs.
+--- exercise
+Start with the global `parent` list, then write self-contained functions.
+--- setup
+--- starter
+parent = list(range(5))
+print(parent)
+--- task
+Create the global `parent = list(range(5))` and write `find(x)` that returns `x`'s root and compresses the path as it goes
+--- check
+need("find", "parent")
+parent[:] = [0, 0, 1, 2, 4]
+expect(find(3), 0, "find(3) with parent = [0, 0, 1, 2, 4]")
+assert parent[3] != 2, "After find(3), node 3 should point closer to the root (path compression)."
+expect(find(4), 4, "find(4)")
+--- solution
+parent = list(range(5))
+
+def find(x):
+    while parent[x] != x:
+        parent[x] = parent[parent[x]]
+        x = parent[x]
+    return x
+--- task
+Write `count_components(n, edges)` that returns the number of connected components in an undirected graph
+--- check
+cases("count_components", [((5, [[0, 1], [1, 2], [3, 4]]), 2), ((5, [[0, 1], [1, 2], [2, 3], [3, 4]]), 1), ((3, []), 3)])
+--- solution
+def count_components(n, edges):
+    par = list(range(n))
+    def root(x):
+        while par[x] != x:
+            par[x] = par[par[x]]
+            x = par[x]
+        return x
+    count = n
+    for a, b in edges:
+        ra, rb = root(a), root(b)
+        if ra != rb:
+            par[ra] = rb
+            count -= 1
+    return count
+--- task
+Write `redundant_connection(edges)` for a graph with nodes `1..n` that was a tree plus one extra edge. Return the edge that completes a cycle
+--- check
+cases("redundant_connection", [([[1, 2], [1, 3], [2, 3]], [2, 3]), ([[1, 2], [2, 3], [3, 4], [1, 4], [1, 5]], [1, 4])])
+--- solution
+def redundant_connection(edges):
+    par = list(range(len(edges) + 1))
+    def root(x):
+        while par[x] != x:
+            par[x] = par[par[x]]
+            x = par[x]
+        return x
+    for a, b in edges:
+        ra, rb = root(a), root(b)
+        if ra == rb:
+            return [a, b]
+        par[ra] = rb
+--- task
+Write `valid_tree(n, edges)` that returns whether the undirected edges form one tree over all `n` nodes
+--- check
+cases("valid_tree", [((5, [[0, 1], [0, 2], [0, 3], [1, 4]]), True), ((5, [[0, 1], [1, 2], [2, 3], [1, 3], [1, 4]]), False), ((4, [[0, 1], [2, 3]]), False), ((1, []), True)])
+--- solution
+def valid_tree(n, edges):
+    if len(edges) != n - 1:
+        return False
+    par = list(range(n))
+    def root(x):
+        while par[x] != x:
+            par[x] = par[par[x]]
+            x = par[x]
+        return x
+    for a, b in edges:
+        ra, rb = root(a), root(b)
+        if ra == rb:
+            return False
+        par[ra] = rb
+    return True
+
+=== dijkstra
+title: Weighted graphs: Dijkstra
+part: 5
+--- theory
+BFS finds shortest paths when every edge costs 1. When edges have **weights** (times, prices, heights), you need **Dijkstra's algorithm**. It's BFS with the deque swapped for the min-heap from the heaps lesson: always expand the cheapest node found so far.
+
+```
+adj = defaultdict(list)
+for u, v, w in edges:
+    adj[u].append((v, w))
+
+dist = {}
+heap = [⟦(0, src)⟧]                      # (distance, node)
+while heap:
+    d, u = ⟦heapq.heappop(heap)⟧
+    if u in dist:
+        continue                         # already finalised more cheaply
+    dist[u] = d
+    for v, w in adj[u]:
+        if v not in dist:
+            heapq.heappush(heap, ⟦(d + w, v)⟧)
+```
+
+The same "pop the cheapest frontier item" loop also gives you **Prim's algorithm** for a minimum spanning tree (push edge costs instead of path totals), and the "minimax" path in *Swim in Rising Water* (push `max(d, height)` instead of `d + w`).
+
+| Problem | Heap item |
+| shortest path | `(total_cost, node)` |
+| min spanning tree (Prim) | `(edge_cost, node)` |
+| bottleneck path | `(max_on_path, cell)` |
+| at most k stops | Bellman-Ford: relax all edges k+1 times on a *copy* of the array |
+--- tip
+Dijkstra needs non-negative weights. When a problem limits the number of *stops*, plain Dijkstra breaks. Use Bellman-Ford with `prices.copy()` each round so one round can't chain several edges.
+--- exercise
+`heapq` and `defaultdict` are imported. `edges` holds directed `[u, v, weight]` triples.
+--- setup
+import heapq
+from collections import defaultdict
+edges = [[0, 1, 4], [0, 2, 1], [2, 1, 2], [1, 3, 1]]
+--- starter
+print(edges)
+--- task
+Build `adj`, a `defaultdict(list)` mapping each node `u` to a list of `(v, weight)` tuples from the directed `edges`
+--- check
+need("adj")
+expect({k: sorted(v) for k, v in adj.items() if v}, {0: [(1, 4), (2, 1)], 2: [(1, 2)], 1: [(3, 1)]}, "`adj`")
+--- solution
+adj = defaultdict(list)
+for u, v, w in edges:
+    adj[u].append((v, w))
+--- task
+Write `network_delay(times, n, k)`: a signal starts at node `k` (nodes are `1..n`, `times` are `[u, v, w]`). Return how long until every node has it, or `-1`
+--- check
+cases("network_delay", [(([[2, 1, 1], [2, 3, 1], [3, 4, 1]], 4, 2), 2), (([[1, 2, 1]], 2, 1), 1), (([[1, 2, 1]], 2, 2), -1), (([[1, 2, 4], [1, 3, 1], [3, 2, 1]], 3, 1), 2)])
+--- solution
+def network_delay(times, n, k):
+    g = defaultdict(list)
+    for u, v, w in times:
+        g[u].append((v, w))
+    dist, heap = {}, [(0, k)]
+    while heap:
+        d, u = heapq.heappop(heap)
+        if u in dist:
+            continue
+        dist[u] = d
+        for v, w in g[u]:
+            if v not in dist:
+                heapq.heappush(heap, (d + w, v))
+    return max(dist.values()) if len(dist) == n else -1
+--- task
+Write `min_cost_connect(points)`: connect all points with the least total Manhattan distance (`|x1-x2| + |y1-y2|`), using Prim's algorithm
+--- check
+cases("min_cost_connect", [([[0, 0], [2, 2], [3, 10], [5, 2], [7, 0]], 20), ([[3, 12], [-2, 5], [-4, 1]], 18), ([[0, 0]], 0)])
+--- solution
+def min_cost_connect(points):
+    n, seen, total = len(points), set(), 0
+    heap = [(0, 0)]
+    while len(seen) < n:
+        cost, i = heapq.heappop(heap)
+        if i in seen:
+            continue
+        seen.add(i)
+        total += cost
+        xi, yi = points[i]
+        for j in range(n):
+            if j not in seen:
+                heapq.heappush(heap, (abs(xi - points[j][0]) + abs(yi - points[j][1]), j))
+    return total
+--- task
+Write `cheapest_flight(n, flights, src, dst, k)`: the cheapest price from `src` to `dst` using at most `k` stops, or `-1`. Use Bellman-Ford with a copy per round
+--- check
+f1 = [[0, 1, 100], [1, 2, 100], [2, 0, 100], [1, 3, 600], [2, 3, 200]]
+f2 = [[0, 1, 100], [1, 2, 100], [0, 2, 500]]
+cases("cheapest_flight", [((4, f1, 0, 3, 1), 700), ((3, f2, 0, 2, 1), 200), ((3, f2, 0, 2, 0), 500), ((3, [[0, 1, 5]], 0, 2, 3), -1)])
+--- solution
+def cheapest_flight(n, flights, src, dst, k):
+    prices = [float('inf')] * n
+    prices[src] = 0
+    for _ in range(k + 1):
+        nxt = prices.copy()
+        for u, v, w in flights:
+            if prices[u] + w < nxt[v]:
+                nxt[v] = prices[u] + w
+        prices = nxt
+    return -1 if prices[dst] == float('inf') else prices[dst]
+
+=== review-graphs
+title: Review: Graphs
+kind: review
+part: 5
+--- theory
+Graphs are the most "assembled" topic in NeetCode. Every solution is built from parts you already know: grids, sets, dicts, deques, heaps and recursion. This review has no new theory, just four more graph problems that each need a different assembly.
+
+```
+DIRS + bounds check + seen set        defaultdict(list) adjacency
+dfs(r, c) / BFS with deque            indegree + deque (Kahn)
+parent list + find / union            heap of (cost, node)
+```
+--- tip
+For *Pacific Atlantic Water Flow* and *Surrounded Regions*, don't search from every cell. Search *backwards* from the border, then everything you didn't reach is the answer (or its complement).
+--- exercise
+All the graph helpers are imported. A `Node` class (with `val` and a `neighbors` list) is defined for the clone task.
+--- setup
+import sys
+from collections import defaultdict, deque
+sys.setrecursionlimit(10000)
+DIRS = [(1, 0), (-1, 0), (0, 1), (0, -1)]
+
+class Node:
+    def __init__(self, val=0, neighbors=None):
+        self.val = val
+        self.neighbors = neighbors if neighbors is not None else []
+
+    def __repr__(self):
+        return f"Node({self.val})"
+--- starter
+# Assemble the right graph tools for each task.
+--- task
+Write `pacific_atlantic(heights)`: water flows to neighbours of equal or lower height. Return every `[r, c]` that can reach both the top/left edge (Pacific) and the bottom/right edge (Atlantic), in any order
+--- check
+h = [[1, 2, 2, 3, 5], [3, 2, 3, 4, 4], [2, 4, 5, 3, 1], [6, 7, 1, 4, 5], [5, 1, 1, 2, 4]]
+cases("pacific_atlantic", [(h, [[0, 4], [1, 3], [1, 4], [2, 2], [3, 0], [3, 1], [4, 0]]), ([[1]], [[0, 0]])], norm=sorted)
+--- solution
+def pacific_atlantic(heights):
+    rows, cols = len(heights), len(heights[0])
+    def flood(starts):
+        seen, stack = set(starts), list(starts)
+        while stack:
+            r, c = stack.pop()
+            for dr, dc in DIRS:
+                nr, nc = r + dr, c + dc
+                if 0 <= nr < rows and 0 <= nc < cols and (nr, nc) not in seen and heights[nr][nc] >= heights[r][c]:
+                    seen.add((nr, nc))
+                    stack.append((nr, nc))
+        return seen
+    pac = flood([(0, c) for c in range(cols)] + [(r, 0) for r in range(rows)])
+    atl = flood([(rows - 1, c) for c in range(cols)] + [(r, cols - 1) for r in range(rows)])
+    return [[r, c] for r, c in pac & atl]
+--- task
+Write `surround(board)` that flips every `"O"` region not connected to the border into `"X"`, **in place**
+--- check
+need("surround")
+b = [["X", "X", "X", "X"], ["X", "O", "O", "X"], ["X", "X", "O", "X"], ["X", "O", "X", "X"]]
+call(surround, (b,), "surround")
+surround(b)
+expect(b, [["X", "X", "X", "X"], ["X", "X", "X", "X"], ["X", "X", "X", "X"], ["X", "O", "X", "X"]], "the board after surround()")
+b2 = [["X"]]
+surround(b2)
+expect(b2, [["X"]], "[[\"X\"]] after surround()")
+--- solution
+def surround(board):
+    rows, cols = len(board), len(board[0])
+    def keep(r, c):
+        if 0 <= r < rows and 0 <= c < cols and board[r][c] == "O":
+            board[r][c] = "K"
+            for dr, dc in DIRS:
+                keep(r + dr, c + dc)
+    for r in range(rows):
+        for c in range(cols):
+            if r in (0, rows - 1) or c in (0, cols - 1):
+                keep(r, c)
+    for r in range(rows):
+        for c in range(cols):
+            board[r][c] = "O" if board[r][c] == "K" else "X"
+--- task
+Write `clone_graph(node)` that returns a deep copy of a connected undirected graph (use a dict from old node to new node)
+--- check
+need("clone_graph")
+ns = [Node(i) for i in range(1, 5)]
+for a, b in ((0, 1), (1, 2), (2, 3), (3, 0)):
+    ns[a].neighbors.append(ns[b])
+    ns[b].neighbors.append(ns[a])
+c = clone_graph(ns[0])
+assert c is not None and c is not ns[0], "Return a NEW node, not the original."
+seen, stack, olds = {c}, [c], set(map(id, ns))
+while stack:
+    x = stack.pop()
+    assert id(x) not in olds, f"Node {x.val} in your clone is one of the original nodes."
+    for y in x.neighbors:
+        if y not in seen:
+            seen.add(y)
+            stack.append(y)
+expect(sorted((x.val, sorted(y.val for y in x.neighbors)) for x in seen), [(1, [2, 4]), (2, [1, 3]), (3, [2, 4]), (4, [1, 3])], "the cloned structure")
+expect(clone_graph(None), None, "clone_graph(None)")
+--- solution
+def clone_graph(node):
+    copies = {}
+    def go(n):
+        if n in copies:
+            return copies[n]
+        copies[n] = Node(n.val)
+        copies[n].neighbors = [go(m) for m in n.neighbors]
+        return copies[n]
+    return go(node) if node else None
+--- task
+Write `alien_order(words)`: `words` are sorted in an unknown alphabet. Return its letters in order, or `""` if the ordering is invalid. Each test here has exactly one valid answer
+--- check
+cases("alien_order", [(["wrt", "wrf", "er", "ett", "rftt"], "wertf"), (["z", "x"], "zx"), (["z", "x", "z"], ""), (["abc", "ab"], "")])
+--- solution
+def alien_order(words):
+    g = {c: set() for w in words for c in w}
+    indeg = {c: 0 for c in g}
+    for a, b in zip(words, words[1:]):
+        for x, y in zip(a, b):
+            if x != y:
+                if y not in g[x]:
+                    g[x].add(y)
+                    indeg[y] += 1
+                break
+        else:
+            if len(a) > len(b):
+                return ""
+    q = deque(c for c in g if indeg[c] == 0)
+    out = []
+    while q:
+        c = q.popleft()
+        out.append(c)
+        for d in g[c]:
+            indeg[d] -= 1
+            if indeg[d] == 0:
+                q.append(d)
+    return "".join(out) if len(out) == len(g) else ""
